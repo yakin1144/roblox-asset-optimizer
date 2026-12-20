@@ -21,4 +21,7 @@ person). Do not include the builder's opinion of the result.
 3. Give the top 5 fixes, most important first, and what must be kept.
 4. Check claims against the artifacts: flag anything the docs say that the
    files do not show.
-5. Do not edit any files.
+5. Reproduce at least one finding yourself (re-run a test, check or
+   measurement, or extract and inspect a frame) and show the command and
+   what it printed.
+6. Do not edit any files.

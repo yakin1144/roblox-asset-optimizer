@@ -35,7 +35,8 @@ done
 
 # 2. lay the clips end to end (ranges, speeds and blends come from beats.json)
 CL=$($PY -c "import json,sys; print(json.load(open(sys.argv[1]))['clips'])" "$HERE/beats.json")
-"$B" -b -P "$S/rbx_creature.py" -- sequence --blend "$W/stage.blend" --clips "$CL" \
+KICKS=$($PY -c "import json,sys; print(json.dumps(json.load(open(sys.argv[1])).get('kicks', [])))" "$HERE/beats.json")
+"$B" -b -P "$S/rbx_creature.py" -- sequence --blend "$W/stage.blend" --clips "$CL" --kicks "$KICKS" \
     --out "$W/seq.blend" --json "$W/sequence.json"
 
 # 3. lava arena, procedural lava skin, lights and the 4 camera shots

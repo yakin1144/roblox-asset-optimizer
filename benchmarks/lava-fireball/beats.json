@@ -32,5 +32,36 @@
   "charge": 2.6,
   "release": 4.0,
   "after": 1.6
- }
+ },
+ "kicks_comment": "additive recoil after the launch (rbx_creature.py sequence --kicks): the release clip is a held pose, so the head and neck snap up and back from frame 74, peak on 76 and settle by 88; the mouth on 74 (where the ball leaves) is unchanged",
+ "kicks": [
+  {
+   "frame": 76,
+   "attack": 2,
+   "settle": 12,
+   "overshoot": 0.3,
+   "bones": {
+    "Chest": [
+     5,
+     0,
+     0
+    ],
+    "Neck1": [
+     10,
+     0,
+     0
+    ],
+    "Neck2": [
+     12,
+     0,
+     0
+    ],
+    "Head": [
+     16,
+     0,
+     0
+    ]
+   }
+  }
+ ]
 }

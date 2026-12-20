@@ -27,7 +27,8 @@ Details: `benchmarks/dragon/` and `benchmarks/lava-fireball/`.
   beam start / loop / stop, ice impact, crystal growth, shatter, evolve riser
   and burst, ascended loop, frost puff, wind loop, wing flap, frost-arc
   crackle, seamless aura bed) and 3 fire presets (fire charge, fireball
-  launch, seamless fire loop), 41 in all, each normalised to a -1 dBTP true
+  launch, seamless fire loop, smoky exhale, rock clatter), 43 in all, each
+  normalised to a -1 dBTP true
   peak;
   `check` (peak, true peak, LUFS, clipping, DC, loop seam), `cue` (cue sheet
   to soundtrack) and `sync` (cue timing measured in the final video), all of
@@ -58,10 +59,16 @@ Details: `benchmarks/dragon/` and `benchmarks/lava-fireball/`.
   `run.sh` also compiles and analyses every Luau file and runs the drift
   check.
 - `tests/shared/check_shared.py`: compares the three example game configs
-  with the two rendered benchmarks (733 values: emitter properties, textures,
-  emitter shapes and sizes, beam layers, burst counts, palette, tier glow,
-  timing, ball speed, clip speeds) and fails on any difference not listed
-  with its reason.
+  with the two rendered benchmarks (754 values: emitter properties, textures,
+  emitter shapes and sizes, beam layers, burst counts and gaps, palette, tier
+  glow, timing, ball speed and radius, clip speeds) and fails on any
+  difference not listed with its reason.
+- `scripts/rbx_creature.py sequence --kicks`: additive recoils (bone
+  rotations on a Combine track above the clips) for a release clip that is
+  only a held pose.
+- `FireballConfig.emitGaps`: burst particles one gap apart (the three blast
+  lobes grow one frame apart); a hot `Core` emitter under the matte blast
+  flipbook.
 - `scripts/rbx_fx3d.py`: debris `end_frame` (rocks sink or shrink away,
   staggered) and `glow_keys` (hot rocks cool down); orbiter `shape`;
   `clean_checks` (which effects may still show on given frames; the bake
@@ -143,6 +150,35 @@ Details: `benchmarks/dragon/` and `benchmarks/lava-fireball/`.
   re-encodes it quieter when needed. Presets are now normalised by true
   peak, not sample peak, and all 48 bundled files were regenerated: every
   one is at or below -1 dBTP.
+- Sounds with a brown-noise rumble (explosion, roar, evolve burst) ended in
+  over a second of constant DC offset instead of a decaying tail: the
+  finisher subtracted one average for the whole file. It now uses a 20 Hz
+  high-pass, so tails decay and get trimmed (the explosion went from 4.6 s
+  to 2.8 s), and `check` fails a file when any quarter second sits on an
+  offset ("DC drift"). The library was regenerated (`library` command).
+- Decal flipbooks (`rbx_fx3d.py`) held the sheet's last cell after
+  `flip_frames`; the crack sheet's last cell is empty, so lasting ground
+  cracks and scorch vanished (lava: ground cracks never seen, scorch gone
+  after 6 frames; ice: cracks gone during the beam). A decal now plays up to
+  the sheet's fullest cell and holds it (`flip_to`).
+- Lava fireball, from its first independent review: the charge orb was the
+  brightest thing in the clip (launch and impact now are: bigger muzzle and
+  impact flashes, a glowing core); the blast lobes started together (now one
+  frame apart); dark rocks read as holes in the blast (now red-hot from the
+  first frame); the smoke vanished against the sky (lighter); a recoil after
+  the launch; the blast stays in the impact shot until the smoke column
+  forms; a smoky exhale (was the frost preset, buried in the mix) and rock
+  landings in the mix; the burning loop fades out in the game instead of
+  stopping; `run.sh` fails on analyzer findings.
+- Lava fireball, from its second review (76/100): the launch was small in a
+  wide shot and dimmer than the charge (the close-up now holds through the
+  flash and cuts to the wide on 76); the recoil was too small to see (about
+  twice the angle); the blast lobes lined up (rotation spread 30 to 70
+  degrees); rocks were flat cut-outs inside the core (less glow, so the crust
+  shading shows, and they appear 5 frames after the impact); the mouth smoke
+  was lost in the last shot (lighter); the last shot pushes in. The test
+  mock now knows the Audio classes (AudioPlayer, AudioEmitter, Wire) from the
+  Roblox API reference.
 
 ## 2026-12-20: VFX, SFX, movement and animation retargeting
 

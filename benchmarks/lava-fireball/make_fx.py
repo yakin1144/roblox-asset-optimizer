@@ -7,7 +7,8 @@ beats.json and the creature's sockets (rbx_creature.py stage --sockets-json).
 The second benchmark: a different rig, element (fire) and ability type
 (projectile instead of a beam). Same rules as the ice benchmark: Roblox
 property names and studs, one-shots as Emit bursts, a sharp and a soft layer
-per beat, and every effect that starts also ends before the last frame.
+per beat, and every effect that starts also ends or is fading out by the
+last frame (the clean checks list what may still show there).
 The fireball speed is solved from the beats, so the front of the ball touches
 the target exactly on the impact frame.
 """
@@ -83,8 +84,9 @@ def build(b, sockets):
          "Color": [[0, pal["orange"]], [1, pal["yellow"]]], "Brightness": 4, "LockedToPart": True, "seed": 10})
     add({"type": "emitter", "name": "ChargeOrb", "Texture": G + "orb_grid8x8.png", "attach": sock("Mouth", offset=[0, 0, -0.35]),
          "frames": [C + 8, L], "Rate": 30, "Lifetime": 0.15, "Speed": 0, "LockedToPart": True, "Size": 1.0,
-         "size_keys": [[C + 8, 0.15], [R - 4, 1.0], [R, 1.25], [L, 0.3]], "Color": pal["yellow"],
-         "Brightness": 2.2, "brightness_keys": [[C + 8, 0.6], [R, 1.8]], "ZOffset": 0.5, "seed": 11})
+         "size_keys": [[C + 8, 0.15], [R - 4, 0.75], [R, 0.85], [L, 0.3]], "Color": pal["yellow"],
+         # kept below the launch and impact flashes: the brightest values belong to those beats
+         "Brightness": 2.2, "brightness_keys": [[C + 8, 0.6], [R - 8, 0.9], [R, 0.8]], "ZOffset": 0.5, "seed": 11})
     add({"type": "emitter", "name": "MouthFlames", "Texture": K + "flame_01.png", "attach": mouth,
          "frames": [C + 10, R], "Rate": 18, "rate_keys": [[C + 10, 0.4], [R - 10, 1], [R, 1.4]],
          "Shape": "Sphere", "ShapeSize": [0.6, 0.6, 0.6], "Speed": [0.4, 1.2], "EmissionDirection": "Top",
@@ -101,15 +103,20 @@ def build(b, sockets):
                                                   [I, 400], [REC, 100], [REC + 20, 0]]})
 
     # --------------------------------------------------------------- release
+    # seen in the close-up (the cut to the wide is after the flash), so sized for a camera ~3 studs away
     add({"type": "emitter", "name": "MuzzleFlash", "Texture": K + "star_05.png", "attach": mouth, "emit": [[L, 1]],
-         "LockedToPart": True, "Lifetime": 0.15, "Speed": 0, "Size": [[0, 3.2], [1, 1.1]],
-         "Transparency": [[0, 0], [1, 1]], "Color": pal["yellow"], "Brightness": 3, "ZOffset": 3, "seed": 20})
+         "LockedToPart": True, "Lifetime": 0.15, "Speed": 0, "Size": [[0, 3.0], [1, 1.0]],
+         "Transparency": [[0, 0], [1, 1]], "Color": pal["yellow"], "Brightness": 5, "ZOffset": 3, "seed": 20})
+    add({"type": "emitter", "name": "MuzzleGlow", "Texture": K + "circle_05.png", "attach": mouth, "emit": [[L, 1]],
+         "LockedToPart": True, "Lifetime": 0.12, "Speed": 0, "Size": [[0, 1.6], [1, 2.0]],
+         "Transparency": [[0, 0.1], [1, 1]], "Color": pal["yellow"], "Brightness": 2.5, "ZOffset": 2,
+         "seed": 23})
     add({"type": "emitter", "name": "MuzzleBurst", "Texture": K + "fire_01.png", "attach": mouth, "emit": [[L, 14]],
          "EmissionDirection": [0, 0, -1], "SpreadAngle": [35, 35], "Speed": [5, 10], "Drag": 4,
          "Lifetime": [0.25, 0.4], "Rotation": [0, 360], "Size": [[0, 0.9], [1, 0.35]], "Color": fire,
          "Brightness": 1.2, "seed": 21})
     for i, (fr, r1) in enumerate(((L, 1.2), (L + 3, 0.9))):
-        add({"type": "ring", "name": f"MuzzleRing{i}", "attach": mouth, "frame": fr, "duration": 0.3,
+        add({"type": "ring", "name": f"MuzzleRing{i}", "attach": mouth, "frame": fr, "duration": 0.15,
              "radius": [0.2, r1], "thickness": [0.2, 0.03], "Color": pal["orange"], "Brightness": 2.5,
              "axis": [0, 0, -1], "follow": True})
     add({"type": "emitter", "name": "MuzzleSmoke", "Texture": K + "smoke_04.png", "attach": mouth, "emit": [[L + 1, 6]],
@@ -147,16 +154,22 @@ def build(b, sockets):
 
     # ---------------------------------------------------------------- impact
     add({"type": "emitter", "name": "ImpactFlash", "Texture": K + "star_05.png", "attach": {"point": hit},
-         "emit": [[I, 1]], "Lifetime": 0.2, "Speed": 0, "Size": [[0, 6], [1, 2]], "Transparency": [[0, 0], [1, 1]],
-         "Color": pal["yellow"], "Brightness": 2.5, "ZOffset": 4, "seed": 40})
+         "emit": [[I, 1]], "Lifetime": 0.2, "Speed": 0, "Size": [[0, 9], [1, 3]], "Transparency": [[0, 0], [1, 1]],
+         "Color": pal["yellow"], "Brightness": 5, "ZOffset": 4, "seed": 40})
+    # the hot centre of the blast: the flipbook is matte (LightEmission 0), so it needs a glowing core
+    add({"type": "emitter", "name": "ImpactCore", "Texture": K + "circle_05.png", "attach": {"point": hit},
+         "emit": [[I, 1]], "Lifetime": 0.3, "Speed": 0, "Size": [[0, 3], [1, 4.5]],
+         "Transparency": [[0, 0], [0.3, 0.35], [1, 1]], "Color": [[0, pal["yellow"]], [1, pal["red"]]],
+         "Brightness": 2, "LightEmission": 1, "LightInfluence": 0, "ZOffset": 2, "seed": 46})
     # the sheet is pre-coloured and lit from the upper left: no tint, little rotation
-    # (3 overlapping, from a 2-stud sphere = the game's impact part, so the mass is uneven)
+    # (3 overlapping, one per frame, from a 0.8-stud sphere = the game's impact part, so the
+    # mass is uneven and the lobes grow one after another instead of three discs at once)
     add({"type": "emitter", "name": "ImpactBlast", "Texture": G + "explosion_grid8x8.png", "attach": {"point": hit},
-         "emit": [[I, 3]], "Shape": "Sphere", "ShapeSize": [0.8, 0.8, 0.8], "Speed": [0.1, 0.5], "Lifetime": [0.75, 0.9],
-         "Rotation": [-15, 15], "Size": [[0, 5.4, 1.6], [1, 7.2, 1.8]], "Transparency": [[0, 0], [0.75, 0.15], [1, 1]],
+         "emit": [[I, 1], [I + 1, 1], [I + 2, 1]], "Shape": "Sphere", "ShapeSize": [0.8, 0.8, 0.8], "Speed": [0.1, 0.5], "Lifetime": [0.75, 0.9],
+         "Rotation": [-35, 35], "Size": [[0, 5.4, 1.6], [1, 7.2, 1.8]], "Transparency": [[0, 0], [0.75, 0.15], [1, 1]],
          "Color": "#ffffff", "Brightness": 1.0, "LightEmission": 0, "ZOffset": 1, "seed": 41})
     add({"type": "emitter", "name": "ImpactFire", "Texture": K + "fire_01.png", "attach": {"point": hit},
-         "emit": [[I, 12]], "Shape": "Sphere", "ShapeSize": [2, 2, 2], "EmissionDirection": [0, 0.2, 1],
+         "emit": [[I, 12]], "Shape": "Sphere", "ShapeSize": [2, 2, 2],   # a Sphere emits outward
          "SpreadAngle": [75, 75], "Speed": [3, 7], "Drag": 3, "Acceleration": [0, 4, 0], "Lifetime": [0.3, 0.5],
          "Rotation": [0, 360], "Size": [[0, 2.0], [1, 0.8]], "Transparency": [[0, 0.1], [0.7, 0.4], [1, 1]],
          "Color": [[0, pal["orange"]], [0.5, pal["red"]], [1, pal["deep"]]], "Brightness": 1.0, "seed": 42})
@@ -169,7 +182,7 @@ def build(b, sockets):
          "frames": [I, I + 30], "Rate": 12, "rate_keys": [[I, 1.5], [I + 30, 0.4]], "Shape": "Sphere",
          "ShapeSize": [3, 3, 3], "Speed": [2, 5], "EmissionDirection": "Top", "SpreadAngle": [40, 40],
          "Acceleration": [0, 3, 0], "Lifetime": [1.4, 2.2], "Rotation": [0, 360], "RotSpeed": [-25, 25],
-         "Size": [[0, 2.5], [1, 9]], "Transparency": [[0, 0.4], [1, 1]], "Color": [[0, "#4a3c36"], [1, "#2a2422"]],
+         "Size": [[0, 2.5], [1, 9]], "Transparency": [[0, 0.4], [1, 1]], "Color": [[0, "#7a665c"], [1, "#4a3e38"]],
          "LightEmission": 0, "LightInfluence": 0.5, "seed": 44})
     add({"type": "ring", "name": "ImpactGroundRing", "attach": {"point": [P[0], 0, face_z + 0.6], "height": 0.12},
          "frame": I, "duration": 0.5, "radius": [0.8, 7], "thickness": [0.8, 0.15], "Color": pal["orange"],
@@ -178,8 +191,8 @@ def build(b, sockets):
          "duration": 0.22, "radius": [0.3, 1.8], "thickness": [0.3, 0.04], "Color": pal["orange"], "Brightness": 1.0,
          "axis": [0, 0, 1]})
     add({"type": "debris", "name": "ImpactRocks", "attach": {"point": [P[0], 1.6, face_z]}, "spawn_box": [2, 2, 1],
-         "count": 12, "size": [0.25, 0.6], "blast_frame": I, "appear_frame": I, "blast_speed": [8, 18],
-         "blast_up": [0.4, 0.9], "gravity": 80, "color": "#2a2220", "glow": "#ff3a0a", "glow_strength": 0.35,
+         "count": 12, "size": [0.25, 0.6], "blast_frame": I, "appear_frame": I + 5, "blast_speed": [8, 18],
+         "blast_up": [0.4, 0.9], "gravity": 80, "color": "#2a2220", "glow": "#ff3a0a", "glow_strength": 0.6,
          "glow_keys": [[I, 1.0], [I + 20, 0.5], [I + 45, 0.15]],   # the rocks cool, then sink away
          "end_frame": I + 45, "end": "sink", "end_time": 0.5, "end_spread": 0.2, "seed": 45})
     add({"type": "light", "name": "ImpactLight", "attach": {"point": [hit[0], 2.8, face_z + 1.8]}, "Color": pal["orange"],
@@ -212,7 +225,7 @@ def build(b, sockets):
          "frames": [I, REC + 25], "Rate": 8, "rate_keys": [[I, 1], [REC, 0.6], [REC + 25, 0.2]],
          "EmissionDirection": [0, 0.6, -1], "SpreadAngle": [20, 20], "Speed": [0.8, 1.6], "Acceleration": [0, 0.8, 0],
          "Lifetime": [1.0, 1.6], "Rotation": [0, 360], "Size": [[0, 0.3], [1, 1.2]],
-         "Transparency": [[0, 0.5], [1, 1]], "Color": "#5a4a44", "LightEmission": 0, "LightInfluence": 0.7,
+         "Transparency": [[0, 0.35], [1, 1]], "Color": "#8a766c", "LightEmission": 0, "LightInfluence": 0.5,
          "seed": 52})
     # clean checks (rbx_fx3d fails the bake if anything else still shows): by the
     # end only the ambient effects and the impact's fading smoke, embers and

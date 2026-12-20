@@ -39,7 +39,10 @@ Effect types
              head_keys/tail_keys (shoot out, retract), width_keys, wobble,
              soft_ends (studs faded at both ends of the visible part)
   decal      flat textured quad (ground rune, frost cracks, scorch): size,
-             spin, fade keys; a flipbook sheet plays once over flip_frames
+             spin, fade keys; a flipbook sheet plays once over flip_frames,
+             up to its fullest cell, and holds that cell so the decal stays
+             until alpha_keys fade it ("flip_to": "end" plays every cell,
+             for sheets that are meant to vanish)
   crystals   ice crystal spikes (real geometry) that erupt in a cluster, ring
              or line with overshoot, glow, then shatter or sink
   orbiters   crystal shards orbiting an attachment, with glowing streaks;
@@ -576,6 +579,35 @@ def sheet_info(ctx, e):
     return path, {"grid": grid, "frames": frames, "mode": e.get("FlipbookMode", meta.get("mode", "OneShot")),
                   "fps": float(e.get("FlipbookFramerate", meta.get("framerate", 30))),
                   "start_random": bool(e.get("FlipbookStartRandom", False)), "meta": meta}
+
+
+_FULLEST = {}
+
+
+def fullest_cell(path, grid, frames):
+    """Index of the sheet cell with the most alpha (where a crack or scorch
+    sheet is fully grown). Sheets that grow then fade end on an empty cell;
+    holding that one would make a lasting decal vanish."""
+    key = (path, grid, frames)
+    if key not in _FULLEST:
+        img = bpy.data.images.load(path, check_existing=True)
+        w, h = img.size
+        px = list(img.pixels)          # RGBA floats, bottom row first
+        cw, ch = w // grid, h // grid
+        best, best_i = -1.0, frames - 1
+        for i in range(frames):
+            c, r = i % grid, i // grid
+            y0 = h - (r + 1) * ch     # flip: row 0 of the sheet is the top
+            tot = 0.0
+            for y in range(y0, y0 + ch, 4):
+                row = y * w
+                for x in range(c * cw, (c + 1) * cw, 4):
+                    tot += px[(row + x) * 4 + 3]
+            if tot > best:
+                best, best_i = tot, i
+        _FULLEST[key] = best_i
+        log(f"sheet {os.path.basename(path)}: fullest cell {best_i} of {frames}")
+    return _FULLEST[key]
 
 
 def cell_uv(idx, grid):
@@ -1335,6 +1367,9 @@ def bake_decal(ctx, e, geo, mats):
     spin_k = Keys(e.get("spin_keys"), 1.0)           # RotSpeed multiplier over time
     mat = mats.get("add" if le >= 0.5 else "alpha", tex, li)
     fixed = ctx.pos(att, float(f0))
+    last = fb["frames"] - 1
+    if flip and fb["frames"] > 1 and e.get("flip_to", "peak") == "peak":
+        last = fullest_cell(tex, fb["grid"], fb["frames"])
     turn = {}
     acc = 0.0
     for f in range(int(f0), int(f1) + 1):
@@ -1356,7 +1391,7 @@ def bake_decal(ctx, e, geo, mats):
         idx = 0
         if flip and fb["frames"] > 1:
             k = min(max((f - flip[0]) / max(flip[1] - flip[0], 1), 0.0), 1.0)
-            idx = min(int(k * fb["frames"]), fb["frames"] - 1)
+            idx = min(int(k * (last + 1)), last)
         life = (f - f0) / max(f1 - f0, 1)
         col = col_s.at(life)
         b = bright * bright_k.at(f)

@@ -367,7 +367,19 @@ function FireballFX:onImpact(dragon, _at, center, bursts)
 	end
 	local spot = spotFor("Smoke")
 	for name, n in FX.emitCounts do
-		c.emitter(name, spotFor(name)):Emit(if c.band >= 3 then math.ceil(n / 2) else n) -- fewer when far away
+		local e = c.emitter(name, spotFor(name))
+		local count = if c.band >= 3 then math.ceil(n / 2) else n -- fewer when far away
+		local gap = FX.emitGaps and FX.emitGaps[name]
+		if gap then
+			e:Emit(1)
+			for i = 1, count - 1 do
+				c.after(i * gap, function()
+					e:Emit(1)
+				end)
+			end
+		else
+			e:Emit(count)
+		end
 	end
 	local smoke = c.emitter("Smoke", spot)
 	local embers = c.emitter("Embers", spot)

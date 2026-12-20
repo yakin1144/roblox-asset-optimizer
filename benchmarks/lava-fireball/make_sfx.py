@@ -17,7 +17,7 @@ import sys
 HERE = os.path.dirname(os.path.abspath(__file__))
 SFX = os.path.join(HERE, "..", "..", "scripts", "rbx_sfx.py")
 
-SOUNDS = ["fire_loop", "fire_charge", "fireball_launch", "explosion", "frost_puff"]
+SOUNDS = ["fire_loop", "fire_charge", "fireball_launch", "explosion", "rock_clatter", "smoke_exhale"]
 
 
 def cues(b):
@@ -31,7 +31,10 @@ def cues(b):
         {"name": "impact", "file": "explosion.wav", "frame": I, "gain_db": -1, "sync": True},
         {"name": "burning", "file": "fire_loop.wav", "frame": I + 2, "loop_until": I + 60, "gain_db": -11,
          "fade_in_frames": 4, "fade_out_frames": 20},
-        {"name": "exhale", "file": "frost_puff.wav", "frame": REC, "gain_db": -14},
+        # the blast throws 12 rocks; they come down from about 10 frames after the impact
+        {"name": "rocks", "file": "rock_clatter.wav", "frame": I + 10, "gain_db": -8},
+        # loud enough to read over the explosion tail (it was buried at -14)
+        {"name": "exhale", "file": "smoke_exhale.wav", "frame": REC, "gain_db": -1},
     ]
 
 

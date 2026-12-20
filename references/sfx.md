@@ -32,14 +32,15 @@ python scripts/rbx_sfx.py make footstep --variants 5 --pitch 0.9 --out sfx/step_
 python scripts/rbx_sfx.py library --out sfx --format ogg
 python scripts/rbx_sfx.py layer sfx/swing.wav sfx/hit.wav@0.18 sfx/explosion.wav@0.2@0.4 --out combo.wav
 ```
-41 presets: hit, heavy_hit, swing, slash, explosion, laser, coin, jump, land,
+43 presets: hit, heavy_hit, swing, slash, explosion, laser, coin, jump, land,
 footstep, dash, powerup, level_up, magic_cast, heal, charge, pop, hatch,
 ui_click, ui_hover, ui_error, plus creature and ability sounds: roar,
 ice_burst, frost_charge, beam_start, beam_loop, beam_stop, ice_impact,
 crystal_grow, shatter, evolve_riser, evolve_burst, ascended_loop, frost_puff,
 wind_loop, wing_flap, frost_crackle (one per lightning strike; make
 `--variants 3` and rotate them), aura_loop (soft bed for a mid-tier aura),
-and fire: fire_charge, fireball_launch, fire_loop.
+and fire: fire_charge, fireball_launch, fire_loop, smoke_exhale (after a
+fire attack), rock_clatter (debris landing).
 Presets ending in `_loop` are seamless. Every preset is normalised to a
 -1 dBTP true peak, not just a -1 dBFS sample peak: sharp transients (snaps,
 square-wave buzz) put inter-sample peaks up to 0.5 dB higher. Ready files: `assets/sfx/generated/`. They're
@@ -126,7 +127,7 @@ The standard every benchmark sound passes before it ships:
 |---|---|---|
 | Clipping | 0 clipped samples | `rbx_sfx.py check` |
 | Peak / true peak | peak about -1 dBFS; true peak (4x oversampled) at or below -0.5 dBTP | `check` |
-| DC offset | below 0.01 | `check` |
+| DC offset | below 0.01 over the file, and no quarter second sitting on an offset ("DC drift": the mean is above 0.003 and larger than the signal there; a whole-file average hides an offset in the tail) | `check` |
 | Loudness | reported in LUFS (BS.1770 K-weighting, gated); keep a mix's loudest hits clearly above its beds (dragon mix: -14.9 LUFS, roar -8.5, wind bed -18.4) | `check` |
 | Loop seam | second difference at the seam below 2x the 99.9th percentile inside the loop, and the RMS on both sides within 2x | `check` on files named `*_loop` |
 | Layers | each event has transient + body + tail | by ear, and the preset design |

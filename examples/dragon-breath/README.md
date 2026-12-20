@@ -77,7 +77,7 @@ fifth in the far band, nothing out of range).
 
 `tests/luau/run.sh` runs 59 unit tests, compiles every Luau file, runs
 `luau-analyze` and then the drift check (`tests/shared/check_shared.py`), which
-compares 733 numbers, colours, textures and emitter shapes in the three game
+compares 754 numbers, colours, textures and emitter shapes in the three game
 configs with the two rendered benchmarks and fails on any difference that is
 not listed, with its reason, in the check. The mock refuses property names that the Roblox API reference
 does not list for the classes it knows (parts, emitters, beams, lights,

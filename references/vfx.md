@@ -39,7 +39,7 @@ Rules pros repeat:
 | `Rate` | Particles/second while `Enabled`. Max 400 per emitter (100 on mobile). Bursts use `Rate = 0` + `:Emit(n)`. |
 | `Lifetime` | `NumberRange`, max 20 s. Flipbook OneShot timing = Lifetime / frames. |
 | `Speed`, `SpreadAngle`, `EmissionDirection` | Initial velocity (studs/s), cone, and which face. Negative speed reverses. |
-| `Shape` / `ShapeStyle` / `ShapeInOut` / `ShapePartial` | Box, Sphere, Cylinder, Disc; Volume or Surface; Outward/Inward/InAndOut. `ShapePartial` 0 on a disc = ring emission. Sphere/Cylinder need a BasePart parent (not an Attachment). |
+| `Shape` / `ShapeStyle` / `ShapeInOut` / `ShapePartial` | Box, Sphere, Cylinder, Disc; Volume or Surface; Outward/Inward/InAndOut. `ShapePartial` on a disc is the inner radius (0 = the whole disc, higher = a ring), on a cylinder the top radius (a cone), on a sphere the hemisphere angle ([announcement](https://devforum.roblox.com/t/new-procedural-particle-emitter-shapes/1517642)). Shaped emitters send particles away from the shape's centre (`ShapeInOut` Outward). Sphere/Cylinder need a BasePart parent (not an Attachment). |
 | `Size`, `Transparency`, `Color` | Curves over lifetime. Always fade in **and** out (no popping). |
 | `Squash` | `NumberSequence`: >0 stretches tall, <0 wide. Rain uses 3; impact sparks 1-2. |
 | `Drag` | Exponential slow-down; higher stops sooner (speed halves about every 1/Drag s, so Drag 5 = half speed after 0.2 s). Burst-then-hang debris: Speed 40, Drag 4-8. Acceleration is not dragged. |

@@ -111,10 +111,14 @@ local fx = FireballFX.new({
 			return SFXKit.playAt(id, where, { looped = looped, range = NumberRange.new(r[1], r[2]) })
 		end,
 		stopSound = function(p)
-			p:Stop()
-			if p.Parent then
-				p.Parent:Destroy() -- the AudioEmitter SFXKit made for it
-			end
+			-- fade a loop out instead of cutting it (a hard stop clicks and sounds cheap)
+			TweenService:Create(p, TweenInfo.new(0.4), { Volume = 0 }):Play()
+			task.delay(0.4, function()
+				p:Stop()
+				if p.Parent then
+					p.Parent:Destroy() -- the AudioEmitter SFXKit made for it
+				end
+			end)
 		end,
 		track = track,
 		shake = shake,

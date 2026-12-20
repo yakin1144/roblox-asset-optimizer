@@ -16,6 +16,10 @@ pair records where the game code parents it.
 
 A difference fails the check unless it is listed in KNOWN with its reason.
 Known differences are printed on every run so they stay visible.
+EmissionDirection is not compared for a full sphere in a part: a shaped
+emitter sends particles away from the shape's centre (ShapeInOut Outward,
+per the Roblox announcement of emitter shapes; rbx_fx3d does the same), so
+for a full sphere the direction setting has no effect on either side.
 Textures: the game configs hold asset ids (empty until you upload), so the
 check reads the source PNG from the comment next to each TEX entry.
 """
@@ -73,9 +77,6 @@ KNOWN = {
     ("breath Steam / MouthSteam", "EmissionDirection"):
         "the render aims the steam forward with a vector; in the game it leaves along the Mouth "
         "attachment's up axis, which follows the head",
-    ("fireball Fire / ImpactFire", "EmissionDirection"):
-        "the render throws the flames back toward the dragon; the game's impact part is world-aligned, "
-        "so they go up (to match, turn the part to face the caster)",
     ("fireball Sparks / ImpactSparks", "EmissionDirection"):
         "the render throws the sparks back toward the dragon; the game's impact point is world-aligned, "
         "so they go up (to match, turn it to face the caster)",
@@ -244,7 +245,12 @@ class Check:
             rdef.update(sheet_defaults(render.get("Texture")))
             if render.get("Shape") == "Disc":
                 rdef["ShapePartial"] = 0.0  # rbx_fx3d: inner radius proportion, 0 = full disc
+        full_sphere = (kind == "emitter" and game_parent != "point" and render.get("Shape") == "Sphere"
+                       and game.get("Shape") == "Sphere" and render.get("Direction") != "Emission"
+                       and float(render.get("ShapePartial", 1)) == 1 and float(game.get("ShapePartial", 1)) == 1)
         for key in props:
+            if key == "EmissionDirection" and full_sphere:
+                continue    # particles leave a full sphere outward from its centre on both sides
             g = game_tex if key == "Texture" else game.get(key, gdef.get(key, MISSING))
             r = render.get(key, rdef.get(key, MISSING))
             if key == "Texture" and g is None and "Texture" not in render:
@@ -366,7 +372,8 @@ def check_lava(ck, cfg):
     ball = [A["radius"] * 2] * 3    # the ball part; core and smoke sit on an Attachment at its centre
     pairs = [("Suction", "ChargeSuction", mouth_vol), ("Orb", "ChargeOrb", "point"),
              ("BallCore", "BallCore", "point"), ("BallFlames", "BallFlames", ball), ("BallSmoke", "BallSmoke", "point"),
-             ("Flash", "ImpactFlash", spot("Flash")), ("Blast", "ImpactBlast", spot("Blast")),
+             ("Flash", "ImpactFlash", spot("Flash")), ("Core", "ImpactCore", spot("Core")),
+             ("Blast", "ImpactBlast", spot("Blast")),
              ("Fire", "ImpactFire", spot("Fire")), ("Sparks", "ImpactSparks", spot("Sparks")),
              ("Smoke", "ImpactSmoke", spot("Smoke")), ("Embers", "ImpactEmbers", spot("Smoke"))]
     for gname, rname, parent in pairs:
@@ -374,6 +381,12 @@ def check_lava(ck, cfg):
     for gname, n in F["emitCounts"].items():
         rname = dict((g, r) for g, r, _ in pairs)[gname]
         ck.value(f"fireball emitCounts.{gname} / {rname}", "count", n, emitted(fx[rname]), tol=0)
+    for gname, gap in F.get("emitGaps", {}).items():     # single particles one gap apart in the game
+        rname = dict((g, r) for g, r, _ in pairs)[gname]
+        frames = [f for f, n in fx[rname]["emit"] for _ in range(int(n))]
+        steps = sorted(set(round((b - a) / beats["fps"], 9) for a, b in zip(frames, frames[1:])))
+        ck.value(f"fireball emitGaps.{gname} / {rname}", "seconds", gap, steps[0] if len(steps) == 1 else steps,
+                 tol=1e-9)
     for key, rname in (("mouthLight", "MouthLight"), ("ballLight", "BallLight"), ("impactLight", "ImpactLight")):
         ck.value(f"fireball {key} / {rname}", "Color", F[key]["color"], fx[rname]["Color"])
     fps = beats["fps"]
@@ -382,7 +395,8 @@ def check_lava(ck, cfg):
     ck.value("fireball ability.recovery / beats", "seconds", A["recovery"], (beats["recover"] - launch) / fps,
              tol=1e-9)
     ck.value("fireball ability.speed / make_fx", "studs/s", A["speed"], spec["meta"]["speed_studs_per_s"], tol=0.005)
-    ck.value("fireball ability.radius / make_fx", "studs", A["radius"], 0.6, tol=1e-9)
+    ck.value("fireball ability.radius / make_fx", "studs", A["radius"], load_module("benchmarks/lava-fireball/make_fx.py", "make_fx_lava_fireball").BALL_RADIUS,
+             tol=1e-9)
     speeds = clip_speeds(beats["clips"])
     anim_speeds = fb.get("animSpeeds", {})
     for key, clip in (("charge", "BreathCharge"), ("release", "BreathRelease")):

@@ -116,7 +116,7 @@ https://particlefx.studio/roblox, https://particlefx.studio/engines/roblox.
 ## SFX
 
 ```bash
-python rbx_sfx.py list                                   # 41 presets (roar, beam loop, shatter, fireball...)
+python rbx_sfx.py list                                   # 43 presets (roar, beam loop, shatter, fireball...)
 python rbx_sfx.py make hit --variants 4 --out hit.ogg    # pitch-varied set
 python rbx_sfx.py layer swing.wav hit.wav@0.18 --out combo.wav
 python rbx_sfx.py check sfx/*.wav                         # clipping, true peak, LUFS, loop seams

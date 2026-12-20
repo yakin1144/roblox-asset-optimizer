@@ -45,4 +45,5 @@ Total: N / available -> normalised /100
 Critical defects: none | list, each with the artifact and frame / file:line
 Top 5 fixes, most important first, each with where to look
 What works and must be kept
+Reproduced: at least one finding re-checked, with the command and its output
 ```

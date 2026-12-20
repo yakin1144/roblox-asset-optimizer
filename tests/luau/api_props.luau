@@ -69,4 +69,19 @@ return {
 		writable = { "AlphaMode", "Color", "EmissiveStrength", "EmissiveTint", "ResampleMode" },
 		readonly = {},
 	},
+	AudioPlayer = {
+		inherits = "Instance",
+		writable = { "Asset", "AudioContent", "AutoLoad", "AutoPlay", "IsPlaying", "LoopRegion", "Looping", "PlaybackRegion", "PlaybackSpeed", "TimePosition", "Volume" },
+		readonly = { "IsReady", "TimeLength" },
+	},
+	AudioEmitter = {
+		inherits = "Instance",
+		writable = { "AcousticSimulationEnabled", "AngleAttenuation", "AudioInteractionGroup", "DistanceAttenuation", "DistanceAttenuationBounds", "DistanceAttenuationMode", "PositionInstance", "PositionType", "SimulationFidelity" },
+		readonly = {},
+	},
+	Wire = {
+		inherits = "Instance",
+		writable = { "SourceInstance", "SourceName", "TargetInstance", "TargetName" },
+		readonly = { "Connected" },
+	},
 }

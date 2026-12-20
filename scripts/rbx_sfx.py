@@ -182,7 +182,10 @@ def room(x, rng, size=0.25, wet=0.18):
 
 
 def finish(x, peak_db=-1.0, fade_ms=4):
-    x = x - np.mean(x)
+    # DC blocker: a 20 Hz high-pass, not "minus the mean". Brown-noise rumbles
+    # drift, and subtracting one average for the whole file leaves the quiet
+    # tail sitting on a constant offset instead of decaying to zero.
+    x = biquad(x - np.mean(x), "highpass", 20.0)
     # trim trailing silence
     thr = 10 ** (-60 / 20) * (np.max(np.abs(x)) + 1e-9)
     idx = np.nonzero(np.abs(x) > thr)[0]
@@ -591,6 +594,36 @@ def s_frost_puff(rng, p):  # soft icy exhale from the nostrils
     return hiss * env_adsr(n, 0.08, 0.2, 0.6, 0.45, 0.1)
 
 
+def s_smoke_exhale(rng, p):  # hot smoky exhale after a fire attack: low breath, hiss, a few embers
+    d = 1.1
+    n = int(SR * d)
+    x = np.linspace(0, 1, n)
+    breath = svf_band(noise(d, rng, "pink"), 700 * p - 300 * p * x, 0.9)
+    hiss = biquad(noise(d, rng), "highpass", 3500) * 0.25
+    embers = grains(rng, d, 18 * (1 - x) + 2, 1800, 6000, 0.004)
+    body = mix((breath, 1.0), (hiss, 0.5), (embers, 0.35))
+    return body * env_adsr(n, 0.06, 0.25, 0.55, 0.6, 0.15)
+
+
+def s_rock_clatter(rng, p):  # small rocks landing and rolling: a few knocks, then sparse ticks
+    d = 1.4
+    n = int(SR * d)
+    out = np.zeros(n)
+    t = 0.0
+    for k in range(9):                       # landings bunch up early, then thin out
+        t += rng.uniform(0.03, 0.12) * (1 + k * 0.25)
+        i = int(SR * t)
+        if i >= n - int(SR * 0.08):
+            break
+        g = int(SR * 0.08)
+        f = rng.uniform(250, 600) * p
+        knock = osc(sweep(f, f * 0.6, 0.08), 0.08) * env_exp(g, 0.012)
+        click = biquad(noise(0.08, rng), "bandpass", rng.uniform(1500, 3500) * p, 1.5) * env_exp(g, 0.006)
+        out[i:i + g] += (knock * 0.8 + click * 0.6) * (0.9 ** k)
+    ticks = grains(rng, d, 30 * np.exp(-np.linspace(0, 4, n)), 2000, 6000, 0.004)
+    return room(out + ticks * 0.25, rng, 0.3, 0.2)
+
+
 def s_wind_loop(rng, p, dur=6.0):  # seamless cold wind bed (two periodic noise bands, slow swells)
     n = int(SR * dur)
     t = np.arange(n) / SR
@@ -729,6 +762,8 @@ PRESETS = {
     "fire_charge": (s_fire_charge, "1.4 s flame riser: building roar, crackle, low swell"),
     "fireball_launch": (s_fireball_launch, "Fireball release: thump, flame burst, roaring tail"),
     "fire_loop": (s_fire_loop, "Seamless 3 s burning bed: roar, hiss, crackle"),
+    "smoke_exhale": (s_smoke_exhale, "Hot smoky exhale after a fire attack: breath, hiss, embers"),
+    "rock_clatter": (s_rock_clatter, "Small rocks landing: a few knocks, then sparse ticks"),
     "frost_crackle": (s_frost_crackle, "Icy electric arc: snap, buzzing zaps, glassy ticks"),
     "aura_loop": (s_aura_loop, "Seamless 4 s soft aura bed: cold hum, airy shimmer, glints"),
 }
@@ -889,6 +924,18 @@ def qc(path, loop=None):
         problems.append("true peak above -0.5 dBTP")
     if abs(out["dc"]) > 0.01:
         problems.append("DC offset")
+    # an offset hiding in one part of the file (often the tail): the average
+    # over the whole file can still be near zero
+    w = int(0.25 * SR)
+    drift = 0.0
+    for i in range(0, max(len(x) - w, 1), w):
+        seg = x[i:i + w]
+        m, sd = abs(float(np.mean(seg))), float(np.std(seg))
+        if m > 0.003 and m > sd:
+            drift = max(drift, m)
+    out["dc_drift"] = round(drift, 4)
+    if drift:
+        problems.append("DC drift (a stretch sits on an offset)")
     if loop:
         # a click is a jump in value, which shows up as a spike in the second
         # difference; a steep but smooth slope does not (a first-difference

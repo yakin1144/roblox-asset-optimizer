@@ -32,6 +32,7 @@ pass --loc-scale. Check an import with rbx_keyframes.py import --check.
 import argparse
 import glob
 import json
+import math
 import os
 import re
 import sys
@@ -391,6 +392,48 @@ def build_sequence(arm, clips, start=1, blend=6):
     return table
 
 
+def apply_kicks(arm, kicks):
+    """Additive recoil on top of the clips, for a release clip that is only a
+    held pose: each kick turns bones by `deg` (bone-local X, Y, Z degrees)
+    over `attack` frames up to `frame`, overshoots back by `overshoot`, and
+    settles to zero `settle` frames after the peak. Keys go on a Combine NLA
+    track above the clips, so the clips themselves are untouched.
+    kicks: [{"frame": 74, "attack": 2, "settle": 12, "overshoot": 0.25,
+             "bones": {"Head": [-10, 0, 0], ...}}]"""
+    from mathutils import Euler
+    ad = arm.animation_data or arm.animation_data_create()
+    act = bpy.data.actions.new("Kicks")
+    ad.action = act                    # keys go into this action, then it becomes a strip
+    keyed = {}
+    for k in kicks:
+        f, att, st = float(k["frame"]), float(k.get("attack", 2)), float(k.get("settle", 12))
+        ov = float(k.get("overshoot", 0.25))
+        for bone, deg in k["bones"].items():
+            pb = arm.pose.bones.get(bone)
+            if pb is None:
+                raise SystemExit(f"kick: no bone named {bone}")
+            pb.rotation_mode = "QUATERNION"
+            for fr, w in ((f - att, 0.0), (f, 1.0), (f + st * 0.45, -ov), (f + st, 0.0)):
+                q = Euler([math.radians(d * w) for d in deg], "XYZ").to_quaternion()
+                keyed.setdefault(bone, []).append((fr, q))
+    for bone, keys in keyed.items():
+        pb = arm.pose.bones[bone]
+        for fr, q in sorted(keys, key=lambda x: x[0]):
+            pb.rotation_quaternion = q
+            pb.keyframe_insert("rotation_quaternion", frame=fr, group=bone)
+        pb.rotation_quaternion = (1, 0, 0, 0)
+    tr = ad.nla_tracks.new()
+    tr.name = "Kicks"
+    a0, a1 = act.frame_range
+    strip = tr.strips.new("Kicks", int(a0), act)    # the strip starts where the keys do: no time shift
+    strip.frame_start, strip.frame_end = a0, a1
+    strip.action_frame_start, strip.action_frame_end = a0, a1
+    strip.blend_type = "COMBINE"
+    strip.extrapolation = "NOTHING"
+    ad.action = None
+    log(f"kicks: {len(kicks)} on {', '.join(keyed)}")
+
+
 # --------------------------------------------------------------------------- #
 # CLI
 # --------------------------------------------------------------------------- #
@@ -421,6 +464,7 @@ def main():
     sq.add_argument("--start", type=int, default=1)
     sq.add_argument("--out", required=True)
     sq.add_argument("--json", default=None)
+    sq.add_argument("--kicks", default=None, help="JSON list of additive recoils (see apply_kicks)")
     a = p.parse_args(argv)
 
     if a.cmd == "stage":
@@ -466,6 +510,8 @@ def main():
         bpy.ops.wm.open_mainfile(filepath=os.path.abspath(a.blend))
         arm = max((o for o in bpy.data.objects if o.type == "ARMATURE"), key=lambda o: len(o.data.bones))
         table = build_sequence(arm, parse_clips(a.clips), a.start, a.blend_frames)
+        if a.kicks:
+            apply_kicks(arm, json.loads(a.kicks))
         for e in table:
             log(f"{e['start']:7.1f}-{e['end']:7.1f}  {e['name']}  (src {e['src'][0]}-{e['src'][1]})")
         if a.json:

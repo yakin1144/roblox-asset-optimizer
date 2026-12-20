@@ -7,9 +7,11 @@ that the dragon pipeline generalises). Timing comes from beats.json.
   blender -b -P scene.py -- --blend work/scene_fx.blend --stills work/look --frames 60,80,90
 
 The rig's GLB has vertex colours but no texture maps. Its MaskA colour layer
-(Color.001, red channel) marks the lava veins, so the body material here uses
-it as the emissive mask: emission = orange x mask x strength, like Roblox's
-SurfaceAppearance emissive (mask x tint x strength).
+(Color.001, red channel) marks the wing membrane, so the body material uses it
+for the membrane's darker, matte look; the lava veins are procedural (Voronoi
+cracks, see dragon_material). The skin exists only in this render: to get it
+in Roblox, bake the veins to a texture with an emissive mask and key
+SurfaceAppearance EmissiveStrength (references/creatures-and-auras.md).
 """
 
 import argparse
@@ -339,11 +341,13 @@ def shots():
     return [
         # f0, f1, cam from, cam to, look from, look to, lens
         (1, C - 1, (5.6, -7.6, 1.5), (5.0, -6.9, 1.7), (0, -0.8, 2.0), (0, -0.9, 2.3), 28),
-        (C, R - 1, (-2.8, -5.2, 2.9), (-2.5, -4.8, 3.0), (0, -1.5, 2.8), (0, -1.5, 2.9), 40),
-        (R, R + 21, (-13.0, -5.1, 2.5), (-12.4, -5.5, 2.6), (0, -5.3, 1.8), (0, -5.5, 1.8), 24),
+        # the close-up holds through the launch flash, then cuts to the wide
+        (C, R + 2, (-2.8, -5.2, 2.9), (-2.5, -4.8, 3.0), (0, -1.5, 2.8), (0, -1.5, 2.9), 40),
+        # launch, flight and the whole blast billow (no cut away mid-billow)
+        (R + 3, R + 27, (-13.0, -5.1, 2.5), (-12.3, -5.55, 2.6), (0, -5.3, 1.8), (0, -5.55, 1.8), 24),
         # recovery, dissipation and cleanup: behind the dragon's left shoulder, far
         # enough back that the whole dragon stays in frame, the target beyond it
-        (R + 22, END, (-13.5, 5.8, 4.4), (-12.8, 5.0, 4.2), (0, -5.0, 1.5), (0, -5.2, 1.5), 24),
+        (R + 28, END, (-13.5, 5.8, 4.4), (-12.2, 4.5, 4.0), (0, -5.0, 1.5), (0, -5.2, 1.5), 24),
     ]
 
 

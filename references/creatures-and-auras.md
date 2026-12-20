@@ -66,18 +66,21 @@ timeline.
 
 Seconds count from the cast (frame 31). Clip strips: idle 1-31, charge clip
 25-73 at 0.5x (6-frame blend in), release clip 70-106 (3-frame blend in),
-idle again from 98 (8-frame blend).
+idle again from 98 (8-frame blend). The release clip is a held pose, so an
+additive recoil (`rbx_creature.py sequence --kicks`, from `beats.json`) turns
+the chest, neck and head up and back from 74, peaks on 76 and settles by 88;
+the mouth on 74, where the ball leaves, does not move.
 
 | Phase | Frames | Seconds | Animation | VFX | SFX |
 |---|---|---|---|---|---|
-| Anticipation | 31-41 | 0-0.33 | head rears back (charge clip at 0.5x) | body glow starts rising, inward suction from 35, ground cracks from 37 | charge riser starts |
+| Anticipation | 31-41 | 0-0.33 | head rears back (charge clip at 0.5x) | body glow starts rising, inward suction from about 40, ground cracks grow under the head from 37 (the close-up does not show the ground; they are seen from the launch on) | charge riser starts |
 | Charge | 41-73 | 0.33-1.4 | hold, jaw opens | orb grows in the mouth, mouth flames, glow to 2.6, mouth light ramps | riser builds, cut at launch |
-| Release | 73-74 | 1.4-1.43 | release clip | glow peak 4.0; on 74: muzzle flash, 14 fire sprites, ring (second ring on 77), smoke puff on 75 | launch (sync, 74) |
+| Release | 73-74 | 1.4-1.43 | release clip; recoil 74-88 (peak 76); the close-up holds through the flash, the cut to the wide is on 76 | glow peak 4.0; on 74: muzzle flash and glow (the brightest frame since the charge), 14 fire sprites, ring (second ring on 77), smoke puff on 75 | launch (sync, 74) |
 | Projectile | 74-83 | 1.43-1.73 | release clip | core orb, flames, smoke, sparks, 0.08 s streak, moving light | launch tail |
-| Impact | 83 | 1.73 | | flash, explosion flipbook, 12 fire sprites, 50 sparks, smoke, ground and air rings, 12 glowing rocks, light spike, scorch decals | explosion (sync, 83) |
-| Dissipation | 83-143 | 1.73-3.73 | | smoke column, lingering fire 85-138, embers until 143, light fades out by 153 | burning loop 85-143 |
-| Recovery | 98-106 | 2.23-2.5 | idle blends back in | smoke from the mouth until 123, glow settles to 1.6 | exhale |
-| Cleanup | 128-158 | 3.23-4.23 | idle | the rocks cool and sink from 128 (gone by 150), cracks gone by 128, light by 153, scorch fades over the last 12 frames; at 158 only the last smoke and embers are still fading (clean checks at 152 and 158) | bed only |
+| Impact | 83 | 1.73 | | flash and hot core (the brightest frames), explosion flipbook lobes on 83, 84 and 85, 12 fire sprites, 50 sparks, smoke, ground and air rings, 12 red-hot rocks from 85, light spike, scorch decals | explosion (sync, 83), rocks landing from 93 |
+| Dissipation | 83-143 | 1.73-3.73 | | smoke column (seen in the impact shot until 100), lingering fire 85-138, embers until 143, light fades out by 153 | burning loop 85-143 |
+| Recovery | 98-106 | 2.23-2.5 | idle blends back in | smoke from the mouth until 123 (faint in the last, wide shot), glow settles to 1.6 | smoky exhale |
+| Cleanup | 128-158 | 3.23-4.23 | idle | the rocks cool and sink from 128 (gone by 140), cracks fade out over 98-128, light by 153, scorch fades over the last 12 frames; at 158 only the last smoke and embers are still fading (clean checks at 152 and 158) | bed only |
 
 Rules for projectiles:
 * Solve the speed from the beats, so the front of the ball touches the target
@@ -92,6 +95,21 @@ Rules for projectiles:
 * Fire under AgX: bright, saturated fire turns white. Keep fire sprites at
   Brightness 1 or less with a yellow-orange-red-dark colour sequence, and let
   small sparks and the flash carry the brightest values.
+* Plan the values: the launch and impact frames must be the brightest. Count
+  pixels above luma 220 per frame on the stills; in round 1 the charge orb
+  (4,619 px on frame 72) out-shone the launch (65) and the impact (542). A
+  matte, pre-coloured explosion flipbook (LightEmission 0) needs a short
+  glowing core under it, or the impact is hot for only a frame or two.
+* Several flipbooks of one blast: start them one frame apart (game:
+  `emitGaps`), or they read as two or three discs at once.
+* Debris that flies through the blast core must glow from the first frame;
+  dark rocks in front of a bright core read as holes, or as a face.
+* A release clip that is a held pose needs a recoil: an additive kick on the
+  neck and head (`--kicks`), timed so the mouth on the launch frame does not
+  move (the ball leaves from there). In the game, key the same recoil into the
+  release clip in the Animation Editor.
+* Do not cut to a far shot in the middle of the billow: keep the blast in the
+  impact shot until the smoke column has formed.
 
 ## 4. Evolution phases
 
@@ -119,7 +137,7 @@ in studs per second and stops on `until`).
 | Type | Keys | Notes |
 |---|---|---|
 | `beam` | attach0, attach1, Width0/1, Texture, TextureMode Wrap/Stretch/Static, TextureLength, TextureSpeed, CurveSize0/1, Segments, FaceCamera; `head_keys` / `tail_keys` (shoot out / retract, 0..1), `width_keys`, `alpha_keys`, `brightness_keys`, `pulse`, `wobble`, `profile`, `soft_ends` (studs feathered at the start and end; a hard flat end reads as a cut-out) | Roblox Bezier and texture rules (Beam docs): positive TextureSpeed moves from Attachment0 to Attachment1 |
-| `decal` | Texture, Size or `size_keys`, `alpha_keys`, `brightness_keys`, Rotation, RotSpeed, `spin_keys`, `flip_frames`, `follow` | ground runes, cracks (flipbook played once) |
+| `decal` | Texture, Size or `size_keys`, `alpha_keys`, `brightness_keys`, Rotation, RotSpeed, `spin_keys`, `flip_frames`, `flip_to`, `follow` | ground runes, cracks, scorch: the flipbook plays once over `flip_frames` up to its fullest cell and holds it, so the decal lasts until `alpha_keys` fade it (`"flip_to": "end"` plays every cell, for a sheet meant to vanish; the crack sheet grows, then fades to an empty last cell) |
 | `crystals` | layout cluster / ring / line, count, radius, height, `wave_speed`, grow, flash, glow, `end_frame` + `end` shatter / sink | dark glassy ice with a Fresnel rim; delay = distance / wave_speed |
 | `orbiters` | count, `radius_keys`, speed / `speed_keys`, `scale_keys`, inclination, glow, `trail` | shards on tilted orbits, optional thin trails |
 | `material_keys` | material name pattern, input, keys (+ `flicker`) | e.g. the dragon's EmissiveStrength per tier |

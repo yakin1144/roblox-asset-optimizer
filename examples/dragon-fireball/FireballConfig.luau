@@ -79,17 +79,22 @@ return {
 				Color = "#3a302c", LightEmission = 0, LightInfluence = 0.7,
 			},
 			Flash = {
-				Texture = TEX.star, Rate = 0, Lifetime = 0.2, Speed = 0, Size = { { 0, 6 }, { 1, 2 } },
-				Transparency = { { 0, 0 }, { 1, 1 } }, Color = "#ffd36b", Brightness = 2.5, LightEmission = 1,
+				Texture = TEX.star, Rate = 0, Lifetime = 0.2, Speed = 0, Size = { { 0, 9 }, { 1, 3 } },
+				Transparency = { { 0, 0 }, { 1, 1 } }, Color = "#ffd36b", Brightness = 5, LightEmission = 1,
 				LightInfluence = 0, ZOffset = 4,
 			},
-			Blast = { -- impact: billowing fireball that cools into smoke (lit from the upper left: little rotation)
+			Core = { -- impact: the hot centre (the Blast flipbook is matte, so it needs a glowing core)
+				Texture = TEX.circle, Rate = 0, Lifetime = 0.3, Speed = 0, Size = { { 0, 3 }, { 1, 4.5 } },
+				Transparency = { { 0, 0 }, { 0.3, 0.35 }, { 1, 1 } }, Color = { { 0, "#ffd36b" }, { 1, "#ff3b10" } },
+				Brightness = 2, LightEmission = 1, LightInfluence = 0, ZOffset = 2,
+			},
+			Blast = { -- impact: billowing fireball that cools into smoke (lit from the upper left: moderate rotation, so the lobes do not line up)
 				Texture = TEX.blast, FlipbookLayout = "Grid8x8", FlipbookMode = "OneShot", Rate = 0,
-				Shape = "Sphere", Speed = { 0.1, 0.5 }, Lifetime = { 0.75, 0.9 }, Rotation = { -15, 15 },
+				Shape = "Sphere", Speed = { 0.1, 0.5 }, Lifetime = { 0.75, 0.9 }, Rotation = { -35, 35 },
 				Size = { { 0, 5.4, 1.6 }, { 1, 7.2, 1.8 } }, Transparency = { { 0, 0 }, { 0.75, 0.15 }, { 1, 1 } },
 				Color = "#ffffff", Brightness = 1, LightEmission = 0, LightInfluence = 0, ZOffset = 1,
 			},
-			Fire = { -- impact: flame tongues thrown back off the target
+			Fire = { -- impact: flame tongues thrown out of the blast (a Sphere emits outward)
 				Texture = TEX.fire, Rate = 0, Shape = "Sphere", Speed = { 3, 7 }, SpreadAngle = { 75, 75 }, Drag = 3,
 				Acceleration = { 0, 4, 0 }, Lifetime = { 0.3, 0.5 }, Rotation = { 0, 360 },
 				Size = { { 0, 2 }, { 1, 0.8 } }, Transparency = { { 0, 0.1 }, { 0.7, 0.4 }, { 1, 1 } },
@@ -106,7 +111,7 @@ return {
 				Texture = TEX.smoke, Rate = 12, Shape = "Sphere", Speed = { 2, 5 }, SpreadAngle = { 40, 40 }, Acceleration = { 0, 3, 0 },
 				Lifetime = { 1.4, 2.2 }, Rotation = { 0, 360 }, RotSpeed = { -25, 25 },
 				Size = { { 0, 2.5 }, { 1, 9 } }, Transparency = { { 0, 0.4 }, { 1, 1 } },
-				Color = { { 0, "#4a3c36" }, { 1, "#2a2422" } }, LightEmission = 0, LightInfluence = 0.5,
+				Color = { { 0, "#7a665c" }, { 1, "#4a3e38" } }, LightEmission = 0, LightInfluence = 0.5,
 			},
 			Embers = {
 				Texture = TEX.circle, Rate = 20, Speed = { 1, 3 }, Acceleration = { 0.3, 3, 0 }, Lifetime = { 1.2, 2 },
@@ -114,12 +119,16 @@ return {
 				LightEmission = 1, LightInfluence = 0,
 			},
 		},
-		emitCounts = { Flash = 1, Blast = 3, Fire = 12, Sparks = 50 },
+		emitCounts = { Flash = 1, Core = 1, Blast = 3, Fire = 12, Sparks = 50 },
+		-- seconds between single particles instead of one burst: the three
+		-- Blast lobes grow one frame apart, so they read as one billowing
+		-- fireball rather than three discs at once
+		emitGaps = { Blast = 1 / 30 },
 		-- size (studs, before scale) of the invisible part an impact emitter
 		-- spawns in (default 2; 0 = a point at the centre): the three Blast
 		-- flipbooks start close together so they read as one fireball with
 		-- lobes, not three balls in a row; smoke and embers fill 3 studs
-		spotSizes = { Blast = 0.8, Smoke = 3, Flash = 0, Sparks = 0 },
+		spotSizes = { Blast = 0.8, Smoke = 3, Flash = 0, Core = 0, Sparks = 0 },
 		mouthLight = { color = "#ff8a2a", brightness = 3, range = 10 },
 		ballLight = { color = "#ff8a2a", brightness = 3, range = 12 },
 		impactLight = { color = "#ff8a2a", brightness = 6, range = 20 },

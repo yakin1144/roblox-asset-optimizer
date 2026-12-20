@@ -37,6 +37,7 @@ real=$(echo "$out" | grep -v -E "Unknown global '($ROBLOX)'" \
 if [ -n "$real" ]; then
     echo "$real"
     echo "analyze: $(echo "$real" | wc -l) finding(s) above"
+    fail=1
 else
     echo "analyze: clean (Roblox globals/types filtered: $(echo "$out" | grep -c . || true) lines)"
 fi

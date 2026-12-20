@@ -1,13 +1,14 @@
 # Dragon fireball (Roblox)
 
 The in-game version of the rendered Lava Dragon benchmark
-(`benchmarks/lava-fireball/`): a projectile ability with the same phases as
-the render. Its emitters, burst counts, spawn sizes, light colours, timing,
+(`benchmarks/lava-fireball/`): a projectile ability with the same phases and
+timing as the render, and 15 of its 33 ability effects (the rest are
+render-only for now; the benchmark README lists them). Its emitters, burst counts, spawn sizes, light colours, timing,
 ball speed and clip speeds use the render's numbers, and
-`tests/shared/check_shared.py` fails if they drift apart (two known
-differences, printed on every run: the render throws the impact fire and
-sparks back toward the dragon, the game's world-aligned impact point sends
-them up). Server-authoritative: the server checks the
+`tests/shared/check_shared.py` fails if they drift apart (one known
+difference, printed on every run: the render throws the impact sparks back
+toward the dragon, the game's world-aligned impact point sends them up).
+Server-authoritative: the server checks the
 cast, aims, flies the ball, picks the blast targets and deals the damage;
 clients only ask and play the effects.
 
@@ -80,6 +81,13 @@ At the benchmark's distance the flight is 8.71 studs = 0.30 s (frames 74 to
 * Clients stop their ball where their own Spherecast says (cosmetic only),
   then play the blast at the server's position. With high ping the blast
   can appear a few frames after the ball stops.
+* The server launches from the `AuraMouth` marker in the rest pose (it does
+  not run the animation), while the client's charge orb follows the animated
+  head. If the release pose holds the head far from the rest pose, the ball
+  starts away from the orb: move the marker to where the mouth is on the
+  launch frame, or check the gap in the Studio smoke test (step 2).
+* The render's recoil after the launch is an additive kick in Blender; in the
+  game, key it into the release clip (see the benchmark README).
 
 ## Tests
 
@@ -101,8 +109,8 @@ run in Roblox Studio yet.
    flies along your camera direction (within 30 degrees of the facing), and
    the dragon is back in its idle 0.8 s after the launch.
 3. At the blast the camera shakes for 0.3 s and does not end up turned. The
-   fire and sparks go up from the blast (the render throws them back toward
-   the dragon; see the drift check's known differences).
+   sparks go up from the blast (the render throws them back toward the
+   dragon; see the drift check's known differences).
 4. Fire at a wall: the ball stops at the wall and bursts there.
 5. Fire at an NPC model tagged `Damageable` with a Humanoid: its health drops
    (30 at the centre, less at the edge); an NPC behind a wall takes nothing.

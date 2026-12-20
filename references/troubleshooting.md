@@ -31,6 +31,9 @@ toolkit unless it says otherwise.
 | A violet accent renders blue or white | AgX desaturates bright violet toward white, and blue light around it wins | a darker, saturated violet (`#7a45ff`) at modest brightness, on the rune, orbiter glow and flame tips |
 | A beam ends in a hard flat edge | the beam's end caps are cut square | `soft_ends` on `beam` (studs feathered at each end) |
 | A bright dot hangs in front of the lens | an ambient ember emitter whose box reaches past the camera | keep ambient boxes between the camera and the backdrop, away from the lens; check each shot's foreground |
+| Ground cracks or a scorch mark vanish right after they appear | the decal's flipbook ended on the sheet's last cell, which is empty (the crack sheet grows, then fades) | decals now hold the sheet's fullest cell after `flip_frames` and fade with `alpha_keys`; check the decal on a still after its flip window |
+| The charge looks brighter than the hit | an orb or glow keyed up during the charge out-shines a small flash; a matte explosion flipbook (LightEmission 0) is only hot for a frame or two | count pixels above luma 220 on the charge, launch and impact stills; give the launch and impact the biggest flashes and a glowing core under the blast |
+| Several explosion flipbooks read as discs side by side | they start on the same frame at the same size | start them one frame apart (`emitGaps` in the game) from a small spot |
 
 ## Sound (`rbx_sfx.py`)
 
@@ -40,6 +43,7 @@ toolkit unless it says otherwise.
 | A seamless loop reported as clicking | the first-difference seam test fires on bright, noisy loops | the check compares the second difference at the seam with the 99.9th percentile inside the loop (fails above 2x) plus the RMS on both sides. Known limit: a click inside a very noisy loop can still hide; listen once |
 | Sync report says the impact is 97 ms early | onset detection picked the beam-start transient three frames before | `rbx_sfx.py sync` matches each cue's own first 150 ms by cross-correlation instead of guessing onsets |
 | `check` on an `.ogg` stops with `file does not start with RIFF id` | the reader only read WAV | `read_audio` decodes OGG, MP3 and video with ffmpeg first; `check`, `cue`, `layer` and `sync` accept them |
+| A long sound ends in a quiet constant hum or a click when its part is destroyed; `check` said ok | the finisher subtracted one average for the whole file, so a drifting brown-noise rumble left the tail sitting on a DC offset that the whole-file DC test cannot see | the finisher high-passes at 20 Hz (tails decay and are trimmed) and `check` reports "DC drift" for any quarter second on an offset |
 | An OGG fails `check` although its WAV passed (true peak above -0.5 dBTP, clipped samples, DC offset) | lossy encoding overshoots the true peak and can shift DC | `make` measures the encoded file and re-encodes it quieter (up to 4 tries) to -1 dBTP; rumble layers are high-passed at 35 Hz. 8 of the 46 bundled OGGs were regenerated |
 
 ## Roblox (game code)
