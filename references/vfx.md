@@ -42,7 +42,7 @@ Rules pros repeat:
 | `Shape` / `ShapeStyle` / `ShapeInOut` / `ShapePartial` | Box, Sphere, Cylinder, Disc; Volume or Surface; Outward/Inward/InAndOut. `ShapePartial` 0 on a disc = ring emission. Sphere/Cylinder need a BasePart parent (not an Attachment). |
 | `Size`, `Transparency`, `Color` | Curves over lifetime. Always fade in **and** out (no popping). |
 | `Squash` | `NumberSequence`: >0 stretches tall, <0 wide. Rain uses 3; impact sparks 1-2. |
-| `Drag` | Seconds to lose half the speed (exponential). Burst-then-hang debris: Speed 40, Drag 4-8. |
+| `Drag` | Exponential slow-down; higher stops sooner (speed halves about every 1/Drag s, so Drag 5 = half speed after 0.2 s). Burst-then-hang debris: Speed 40, Drag 4-8. Acceleration is not dragged. |
 | `Acceleration` | World-space. Gravity debris `(0,-30,0)`; rising embers `(0,4,0)`. |
 | `Orientation` | `FacingCamera` (default), `FacingCameraWorldUp` (flames, pillars), `VelocityParallel` (sparks, rain streaks), `VelocityPerpendicular` (ground rings flying outward). |
 | `LightEmission` / `LightInfluence` / `Brightness` | 1/0 for glowing VFX. `Brightness` (with LightInfluence 0) pushes bloom. |
@@ -138,8 +138,13 @@ python scripts/rbx_vfx.py library --out ./vfx --preview   # all + VFXPresets.lua
 python scripts/rbx_vfx.py luau boom.png --asset-id 1234567  # ParticleEmitter code
 ```
 Effects: shockwave, slash, sparks, impact, smoke, explosion, lightning, orb
-(loop), flame (loop), ring_burst. Output is a 1024x1024 8x8 sheet + a `.json`
-of recommended emitter settings. Ready-made sheets live in
+(loop), flame (loop), aura (loop, rising energy wisps for power-ups), cracks
+(ground cracks that split out, glow and fade; lay flat), ring_burst. Output is
+a 1024x1024 8x8 sheet + a `.json` of recommended emitter settings. `--gray`
+forces a white sheet for tinting (explosion is coloured by default: a
+billowing fireball of domain-warped puffs lit from the upper left, white-hot
+at first, cooling into dark smoke; keep `Rotation` within about +-15 degrees
+so the light stays on top). Ready-made sheets live in
 `assets/vfx/generated/` (preview: `docs/vfx-library.png`).
 
 ### b) Render in Blender, then pack
@@ -178,7 +183,7 @@ All: `LightInfluence 0` unless noted. Sizes in studs, times in seconds.
 | Fireball projectile | `orb` Loop core (Size 3) + `flame` Loop particles Rate 40, LockedToPart false, VelocityInheritance 0.4 + Trail (Lifetime 0.2) + PointLight orange Range 12 |
 | Explosion | `impact` flash (0.15 s) -> `explosion` OneShot (1.0 s, Size 14) -> `smoke` x6 (2 s, LightEmission 0) + `sparks` + PointLight (Brightness 6 -> 0 over 0.4) + shake 1.0 + impact frame |
 | Hit spark | `sparks` OneShot 0.35 s + `impact` 0.2 s, Size 5-7, ZOffset 1 |
-| Aura (power-up) | Cylinder Part, ParticleEmitter Shape Cylinder Surface, Rate 30, Speed 2-4, Acceleration (0,6,0), `flame` Loop FacingCameraWorldUp, FlipbookStartRandom true |
+| Aura (power-up) | Shape Cylinder (2.2, 3.6, 1.8) on the torso, `aura` Loop FacingCameraWorldUp, FlipbookStartRandom, Rate 22, Lifetime 0.6-1.0, Speed 1.5-3.5, Acceleration (0,4,0), Size 4 -> 7 -> 6, Transparency 1 -> 0.5 -> 0.6 -> 1, Color white -> cyan -> violet, Brightness 2-4 + Kenney `flame_02` wisps (Rate 16) + `circle_05` embers + `cracks` at the feet + a glow outline (Highlight). Full build: `examples/aura-showcase/fx.json` |
 | Dash | Trail on torso (0.35 s) + `smoke` puff at start + FOV kick +8 + `dash` sound |
 | Heal | Rising sparkle particles (Speed 3, Acceleration (0,3,0), Rate 25 for 1 s), green tint, `ring_burst` at feet, `heal` sound |
 | Level up / pickup | `ring_burst` + star sprites burst (Kenney `star_*`), gold tint, `level_up` sound |
@@ -195,3 +200,55 @@ All: `LightInfluence 0` unless noted. Sizes in studs, times in seconds.
 - Many small Rate-based emitters in a big area: split the area into several
   emitter parts rather than one giant emitter (rain, snow).
 - Lights are expensive: short-lived PointLights only, `Shadows = false`.
+
+## 9. The same VFX in rendered videos (`rbx_fx3d.py`)
+
+Trailers, thumbnails and YouTube shots should show the effects the game has.
+`scripts/rbx_fx3d.py` bakes them into a Blender scene from a JSON spec that
+uses the ParticleEmitter property names and units above, so the numbers you
+tune in Studio drive the render (and the other way round).
+
+```bash
+blender -b scene.blend -P rbx_fx3d.py -- --spec fx.json --save scene_fx.blend
+blender -b -P rbx_fx3d.py -- --blend scene.blend --spec fx.json --preview 80 --out f80.png
+```
+
+```json
+{"camera": "ShowCam", "frames": [1, 200], "effects": [
+  {"type": "emitter", "name": "Aura", "Texture": "assets/vfx/generated/aura_grid8x8.png",
+   "attach": {"bone": "LowerTorso", "offset": [0, 0.9, 0]},
+   "Shape": "Cylinder", "ShapeSize": [2.2, 3.6, 1.8], "Rate": 22,
+   "rate_keys": [[1, 0.1], [76, 1.0], [80, 2.6], [200, 0.9]],
+   "Lifetime": [0.6, 1.0], "Speed": [1.5, 3.5], "Acceleration": [0, 4, 0],
+   "Size": [[0, 4], [0.4, 7], [1, 6]], "Transparency": [[0, 1], [0.25, 0.5], [1, 1]],
+   "Color": [[0, "#c8f8ff"], [0.35, "#45cfff"], [1, "#7048ff"]], "Brightness": 2.4,
+   "LightEmission": 1, "Orientation": "FacingCameraWorldUp", "FlipbookStartRandom": true},
+  {"type": "ring", "attach": {"point": [0, 0.1, 0]}, "frame": 80, "duration": 0.55,
+   "radius": [1, 32], "thickness": [2.6, 0.5], "Color": "#9fefff", "Brightness": 10}
+]}
+```
+
+- **Types:** `emitter` (Rate + `rate_keys`, `emit` bursts, Shape Box/Sphere/
+  Cylinder/Disc, Drag, Squash, ZOffset, all four Orientations plus `Flat`;
+  `camera_fade: [near, far]` fades particles closer than `far` studs to the
+  render camera, so smoke and snow never pop as they pass the lens),
+  `trail` (between two attachments, `profile` for soft edges), `lightning`
+  (between two attachments, or between random pairs of body `points` with
+  `max_length`; `emit: [[frame, n], ...]` strikes on chosen frames so a
+  crackle sound can be cued on each; bolts follow moving anchors),
+  `ring`, `crescent` (flying slash wave with afterimages), `pillar` (energy
+  column), `debris` (rocks that float, blast and bounce), `light` (keyed,
+  flickering), `outline` (glowing silhouette, like a Highlight).
+- **Attachments:** `point`, `bone` (+ `offset`), `object` (+ `local`, e.g. a
+  sword tip), `path` (start + velocity, for projectiles), `height` pins to the
+  ground.
+- Vectors use Roblox axes (Y up, -Z forward). Billboards face the scene
+  camera, so re-run after changing it. Everything is baked to keyframes and
+  per-frame meshes: the .blend renders anywhere, no add-on needed.
+- **Make it pop:** night scene (`rbx_cinematic.py setup --look night`),
+  `--bloom 0.6-1`, a `light` per big effect, `outline` on the hero, and
+  `--impact-frames` on the two biggest hits. Keep the hero darker than the
+  effects; put the aura light 2-3 studs off the body, not on it.
+- Big flashes near the ground get cut by it (in Roblox too): use `ZOffset`
+  (moves toward the camera, same screen size) or keep the flash small.
+- Worked example with 40 effects: `examples/aura-showcase/`.

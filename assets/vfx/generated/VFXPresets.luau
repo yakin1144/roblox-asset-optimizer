@@ -11,6 +11,8 @@ local ids = {
 	orb = 0, -- orb_grid8x8.png
 	flame = 0, -- flame_grid8x8.png
 	ring_burst = 0, -- ring_burst_grid8x8.png
+	cracks = 0, -- cracks_grid8x8.png
+	aura = 0, -- aura_grid8x8.png
 }
 
 local builders = {}
@@ -270,6 +272,59 @@ builders.ring_burst = function()
 	e.ZOffset = 0.5
 	e.Rate = 0
 	e.Enabled = false
+	e:SetAttribute("EmitCount", 1)  -- read by VFXKit.emit
+	return e
+end
+
+builders.cracks = function()
+	-- cracks: Ground cracks that split out from an impact, glow and fade (slams, landings, power-ups); lay flat
+	-- Sheet: cracks_grid8x8.png  (Grid8x8, OneShot)
+	local e = Instance.new("ParticleEmitter")
+	e.Name = "cracks"
+	e.Texture = "rbxassetid://" .. ids.cracks
+	e.FlipbookLayout = Enum.ParticleFlipbookLayout.Grid8x8
+	e.FlipbookMode = Enum.ParticleFlipbookMode.OneShot
+	e.FlipbookBlendFrames = true
+	-- OneShot ignores FlipbookFramerate: frames spread evenly over Lifetime
+	e.Lifetime = NumberRange.new(3.0)
+	e.Size = NumberSequence.new(20)
+	e.Color = ColorSequence.new(Color3.fromHex("#7fe6ff"))
+	e.LightEmission = 1
+	e.LightInfluence = 0
+	e.Orientation = Enum.ParticleOrientation.VelocityPerpendicular
+	e.Speed = NumberRange.new(0.01)  -- tiny upward speed + VelocityPerpendicular = lies flat
+	e.EmissionDirection = Enum.NormalId.Top
+	e.Rotation = NumberRange.new(0, 360)
+	e.LockedToPart = true
+	e.ZOffset = 0.5
+	e.Rate = 0
+	e.Enabled = false
+	e:SetAttribute("EmitCount", 1)  -- read by VFXKit.emit
+	return e
+end
+
+builders.aura = function()
+	-- aura: Looping rising energy wisps for power-up auras, buffs and charging (emit a few around the body)
+	-- Sheet: aura_grid8x8.png  (Grid8x8, Loop)
+	local e = Instance.new("ParticleEmitter")
+	e.Name = "aura"
+	e.Texture = "rbxassetid://" .. ids.aura
+	e.FlipbookLayout = Enum.ParticleFlipbookLayout.Grid8x8
+	e.FlipbookMode = Enum.ParticleFlipbookMode.Loop
+	e.FlipbookBlendFrames = true
+	e.FlipbookFramerate = NumberRange.new(24)
+	e.Lifetime = NumberRange.new(0.9)
+	e.Size = NumberSequence.new(7)
+	e.Color = ColorSequence.new(Color3.fromHex("#62d8ff"))
+	e.LightEmission = 1
+	e.LightInfluence = 0
+	e.Orientation = Enum.ParticleOrientation.FacingCameraWorldUp
+	e.Speed = NumberRange.new(0)
+	e.Rotation = NumberRange.new(0)
+	e.LockedToPart = true
+	e.ZOffset = 0.5
+	e.Rate = 1.11
+	e.Enabled = true
 	e:SetAttribute("EmitCount", 1)  -- read by VFXKit.emit
 	return e
 end

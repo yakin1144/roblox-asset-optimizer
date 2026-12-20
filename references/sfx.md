@@ -32,9 +32,17 @@ python scripts/rbx_sfx.py make footstep --variants 5 --pitch 0.9 --out sfx/step_
 python scripts/rbx_sfx.py library --out sfx --format ogg
 python scripts/rbx_sfx.py layer sfx/swing.wav sfx/hit.wav@0.18 sfx/explosion.wav@0.2@0.4 --out combo.wav
 ```
-21 presets: hit, heavy_hit, swing, slash, explosion, laser, coin, jump, land,
+41 presets: hit, heavy_hit, swing, slash, explosion, laser, coin, jump, land,
 footstep, dash, powerup, level_up, magic_cast, heal, charge, pop, hatch,
-ui_click, ui_hover, ui_error. Ready files: `assets/sfx/generated/`. They're
+ui_click, ui_hover, ui_error, plus creature and ability sounds: roar,
+ice_burst, frost_charge, beam_start, beam_loop, beam_stop, ice_impact,
+crystal_grow, shatter, evolve_riser, evolve_burst, ascended_loop, frost_puff,
+wind_loop, wing_flap, frost_crackle (one per lightning strike; make
+`--variants 3` and rotate them), aura_loop (soft bed for a mid-tier aura),
+and fire: fire_charge, fireball_launch, fire_loop.
+Presets ending in `_loop` are seamless. Every preset is normalised to a
+-1 dBTP true peak, not just a -1 dBFS sample peak: sharp transients (snaps,
+square-wave buzz) put inter-sample peaks up to 0.5 dB higher. Ready files: `assets/sfx/generated/`. They're
 synthesised from maths, so they're free to upload and use with no credit.
 For realistic recordings use the CC0 libraries in `resources.md`, then layer
 them with `layer`.
@@ -109,3 +117,53 @@ buildings/caves for free occlusion.
 - **Economy**: coin pickup (pitch rises with combo), purchase confirm,
   denied buzz, level-up fanfare, egg hatch build-up -> pop -> reveal sting.
 - **UI**: hover (very quiet), click, open/close whoosh, tab switch, error.
+
+## 6. Quality checks, cue sheets and sync
+
+The standard every benchmark sound passes before it ships:
+
+| Check | Pass | Tool |
+|---|---|---|
+| Clipping | 0 clipped samples | `rbx_sfx.py check` |
+| Peak / true peak | peak about -1 dBFS; true peak (4x oversampled) at or below -0.5 dBTP | `check` |
+| DC offset | below 0.01 | `check` |
+| Loudness | reported in LUFS (BS.1770 K-weighting, gated); keep a mix's loudest hits clearly above its beds (dragon mix: -14.9 LUFS, roar -8.5, wind bed -18.4) | `check` |
+| Loop seam | second difference at the seam below 2x the 99.9th percentile inside the loop, and the RMS on both sides within 2x | `check` on files named `*_loop` |
+| Layers | each event has transient + body + tail | by ear, and the preset design |
+| Sync | every cue marked `"sync": true` within one frame of its picture in the final MP4 | `rbx_sfx.py sync` |
+| Attenuation | 3D range per sound (dragon: full volume to 25 studs, silent at 220) | `SFXKit.playAt(..., {range = NumberRange.new(25, 220)})` |
+| Provenance | generated here (CC0) or a CC0 recording listed in `assets/CREDITS.md` | never invent an asset id; never assume a downloaded sound may be redistributed |
+
+`check`, `cue`, `sync` and `layer` read WAV directly and anything else
+(OGG, MP3, a video's audio track) through ffmpeg, so the files you upload
+are the files you check. Lossy codecs overshoot: a sound normalised to
+-1 dBFS can decode above 0 dBTP. When `make` or `library` writes OGG or MP3
+it decodes the result and re-encodes it quieter until the true peak is under
+-1 dBTP (before this, 8 of the 46 bundled OGG files failed `check`).
+
+```bash
+python scripts/rbx_sfx.py check sfx/*.ogg --json qc.json      # exits 1 on any FAIL
+python scripts/rbx_sfx.py cue cues.json --out soundtrack.wav --report sync_mix.json
+python scripts/rbx_sfx.py sync cues.json final.mp4 --report sync_video.json
+```
+
+Cue sheet (`cues.json`):
+
+```json
+{"fps": 30, "frames": 499, "start_frame": 1, "ceiling_db": -1.0, "dir": "sfx",
+ "cues": [
+  {"name": "impact", "file": "ice_impact.wav", "frame": 216, "gain_db": -3, "sync": true},
+  {"name": "beam", "file": "beam_loop.wav", "frame": 216, "loop_until": 268,
+   "fade_in_frames": 3, "fade_out_frames": 8, "gain_db": -9},
+  {"name": "charge", "file": "frost_charge.wav", "frame": 175, "cut_at": 213}
+ ]}
+```
+
+A cue at frame N starts when frame N appears: `(N - start_frame) / fps`
+seconds into the video (the first rendered frame is at 0 s). Placing sounds
+at `N / fps` makes every sound one frame late; the earlier version of this
+tool did that and its sync check could not see it, because it measured
+against the same formula. `sync` finds each sync cue by cross-correlating
+the cue's own first 150 ms with the mix or the video's audio, so a different
+sound starting nearby does not fool it.
+

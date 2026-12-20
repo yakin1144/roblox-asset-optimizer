@@ -72,6 +72,12 @@ PRESETS = {
                   lifetime=0.8, size=5, light_emission=1, color="#ff9a3c",
                   orientation="FacingCameraWorldUp", count=1, framerate=24,
                   colored_default=False),
+    "aura": dict(desc="Looping rising energy wisps for power-up auras, buffs and charging (emit a few around the body)",
+                 mode="Loop", lifetime=0.9, size=7, light_emission=1, color="#62d8ff",
+                 orientation="FacingCameraWorldUp", count=1, framerate=24, colored_default=False),
+    "cracks": dict(desc="Ground cracks that split out from an impact, glow and fade (slams, landings, power-ups); lay flat",
+                   mode="OneShot", lifetime=3.0, size=20, light_emission=1, color="#7fe6ff",
+                   orientation="VelocityPerpendicular", count=1, colored_default=False),
     "ring_burst": dict(desc="Thin double ring with debris dots (level up, pickup)",
                        mode="OneShot", lifetime=0.6, size=10, light_emission=1,
                        color="#ffe066", orientation="FacingCamera", count=1,
@@ -125,6 +131,43 @@ def shift(img, dy, dx):
 
 
 # ---------------------------------------------------------------- helpers ---
+def aniso_fbm(shape, rng, px, py, octaves=4):
+    """Tileable fbm with different lattice periods across (px) and down (py):
+    py < px gives vertical strands (flames, auras, rain)."""
+    h, w = shape
+    out = np.zeros(shape)
+    amp, tot = 1.0, 0.0
+    for o in range(octaves):
+        cx, cy = px * 2 ** o, py * 2 ** o
+        lat = rng.random((cy, cx))
+        yv = np.linspace(0, cy, h, endpoint=False)
+        xv = np.linspace(0, cx, w, endpoint=False)
+        yi, xi = np.floor(yv).astype(int), np.floor(xv).astype(int)
+        yf, xf = yv - yi, xv - xi
+        yf, xf = yf * yf * (3 - 2 * yf), xf * xf * (3 - 2 * xf)
+        y0, y1, x0, x1 = yi % cy, (yi + 1) % cy, xi % cx, (xi + 1) % cx
+        top = lat[np.ix_(y0, x0)] + (lat[np.ix_(y0, x1)] - lat[np.ix_(y0, x0)]) * xf[None, :]
+        bot = lat[np.ix_(y1, x0)] + (lat[np.ix_(y1, x1)] - lat[np.ix_(y1, x0)]) * xf[None, :]
+        out += amp * (top + (bot - top) * yf[:, None])
+        tot += amp
+        amp *= 0.5
+    return out / tot
+
+
+def sample_tile(tile, yy, xx):
+    """Bilinear sample of a tileable image at float pixel coords (wraps)."""
+    h, w = tile.shape
+    y0 = np.floor(yy).astype(int)
+    x0 = np.floor(xx).astype(int)
+    fy, fx = yy - y0, xx - x0
+    y0 %= h
+    x0 %= w
+    y1, x1 = (y0 + 1) % h, (x0 + 1) % w
+    a, b = tile[y0, x0], tile[y0, x1]
+    c, d = tile[y1, x0], tile[y1, x1]
+    return (a * (1 - fx) + b * fx) * (1 - fy) + (c * (1 - fx) + d * fx) * fy
+
+
 def ease_out(t, p=3):
     return 1 - (1 - t) ** p
 
@@ -259,23 +302,71 @@ def fx_smoke(t, n, rng, st):
     return np.clip(val, 0, 1), np.clip(alpha, 0, 1)
 
 
+def billow(shape, rng, octaves=4, base=4, gain=0.5):
+    """Puffy 'cauliflower' noise: sum of |2n - 1| octaves, stretched to 0..1."""
+    out = np.zeros(shape)
+    amp, tot = 1.0, 0.0
+    for o in range(octaves):
+        out += amp * np.abs(2 * _value_noise(shape, base * 2 ** o, rng) - 1)
+        tot += amp
+        amp *= gain
+    out /= tot
+    lo, hi = np.percentile(out, 1), np.percentile(out, 99)
+    return np.clip((out - lo) / (hi - lo + 1e-9), 0, 1)
+
+
 def fx_explosion(t, n, rng, st):
+    """Billowing fireball: a core of overlapping puffs ringed by smaller ones
+    (lobed edge), each shaded as a dome lit from the upper left; white-hot in
+    the middle at first, cooling outward and over time into dark smoke that
+    rises and burns away from its thin parts. (Lit from one side, so emit it
+    with little or no Rotation.)"""
     x, y, r, a = coords(n)
-    if "noise" not in st:
-        st["noise"] = fbm((n, n), rng, 5, 4)
-        st["warp"] = fbm((n, n), rng, 3, 2)
-    blobs = _blobs(st, rng, 9, 0.10)
-    g = ease_out(t, 3)
-    nz = shift(st["noise"], -t * 0.12 * n, 0)
-    wx = (st["warp"] - 0.5) * 0.12
-    shape = _cluster(x + wx, y - t * 0.06 + wx, blobs, 0.10 + 0.19 * g, g)
-    dens = shape * (0.3 + 0.95 * nz)
-    # heat: white-hot early and in dense cores, cools to smoke
-    heat = np.clip((dens * 1.5 - 0.15) * (1 - t) ** 1.6 * 1.4, 0, 1)
-    heat = np.maximum(heat, dens * 0.18)  # cooled smoke keeps a little value
-    thr = 0.1 + smooth(0.3, 1.0, t) ** 1.5 * 0.8
-    alpha = smooth(thr, thr + 0.25, dens) * min(1, t * 25 + 0.3)
-    return heat, np.clip(alpha, 0, 1)
+    if "puffs" not in st:
+        puffs = []
+        for _ in range(7):                                   # core
+            ang, rad = rng.uniform(0, 2 * math.pi), math.sqrt(rng.uniform()) * 0.09
+            puffs.append((rad * math.cos(ang), rad * math.sin(ang), rng.uniform(0.8, 1.0)))
+        k = 11
+        for i in range(k):                                   # lobes around the edge
+            ang = 2 * math.pi * (i + rng.uniform(-0.3, 0.3)) / k
+            rad = rng.uniform(0.11, 0.19)
+            puffs.append((rad * math.cos(ang), rad * math.sin(ang) * 0.92, rng.uniform(0.35, 0.72)))
+        st["puffs"] = puffs
+        st["wx"], st["wy"] = fbm((n, n), rng, 4, 6), fbm((n, n), rng, 4, 6)
+        st["heat"] = fbm((n, n), rng, 4, 4)
+        st["erode"] = fbm((n, n), rng, 5, 6)
+        st["bil"] = billow((n, n), rng, 4, 6)
+    g = ease_out(t, 3.2)
+    rise = 0.07 * t ** 1.6
+    amp = 0.022 + 0.03 * g
+    xw = x + (shift(st["wx"], -t * 0.1 * n, 0) - 0.5) * amp * 2
+    yw = y - rise + (shift(st["wy"], -t * 0.1 * n, 0) - 0.5) * amp * 2
+    dome = np.zeros_like(x)
+    for bx, by, s in st["puffs"]:
+        cx, cy = bx * (0.25 + 0.95 * g), by * (0.25 + 0.95 * g)
+        rr = (0.09 + 0.14 * g) * s
+        d = np.hypot(xw - cx, yw - cy)
+        dome = np.maximum(dome, np.sqrt(np.clip(1 - (d / rr) ** 2, 0, 1)) * (0.55 + 0.45 * s))
+    inside = smooth(0.0, 0.06, dome)
+    sc = 0.4 + 0.6 * g                                       # surface billows swell with the ball
+    bm = sample_tile(st["bil"], (-(y - rise) / sc + 0.5) * n, (x / sc + 0.5) * n)
+    gy, gx = np.gradient((dome + 0.22 * bm * inside) * n * 0.05)
+    nx, ny = -gx, gy                                         # image rows run down
+    light = np.array([-0.5, 0.65, 0.57])
+    light /= np.linalg.norm(light)
+    lit = np.clip((nx * light[0] + ny * light[1] + light[2]) / np.sqrt(nx * nx + ny * ny + 1), 0, 1)
+    lit /= light[2]                                          # 1 where the surface faces the viewer
+    nz = shift(st["heat"], -t * 0.15 * n, 0)
+    glob = smooth(0.30 * (0.3 + 0.7 * g) + 0.02, 0.0, np.hypot(x, y - rise))   # hot middle
+    temp = 2.0 * (1 - t) ** 1.7
+    heat = (0.6 * glob ** 1.3 + 0.55 * dome ** 1.5) * (0.5 + 0.8 * nz) * temp
+    heat = np.clip(heat * (0.6 + 0.4 * lit), 0, 1)           # white-hot core stays white
+    smoke = (0.03 + 0.14 * lit) * inside
+    thr = 0.02 + smooth(0.25, 1.0, t) ** 1.2 * 0.9           # thin parts burn away first
+    alpha = smooth(thr, thr + 0.14, dome * (0.6 + 0.5 * st["erode"]) + 0.12 * bm * inside)
+    alpha *= min(1.0, t * 30 + 0.3)
+    return np.clip(np.maximum(heat, smoke), 0, 1), np.clip(alpha, 0, 1)
 
 
 def fx_lightning(t, n, rng, st):
@@ -314,6 +405,76 @@ def fx_lightning(t, n, rng, st):
     v = np.clip(val + glow, 0, 1)
     fade = 1 - smooth(0.6, 1.0, t)
     return v, v * flick * fade
+
+
+def fx_cracks(t, n, rng, st):
+    """Radial cracks: split out fast (first 15%), glow, then cool and fade."""
+    x, y, r, a = coords(n)
+    if "segs" not in st:
+        lr = np.random.default_rng(rng.integers(1 << 30))
+        segs = []
+
+        def crack(px, py, ang, length, w, depth, d0):
+            steps = max(int(length / 0.035), 2)
+            dist = d0
+            heading = ang
+            for _ in range(steps):
+                ang = heading + lr.normal(0, 0.28)          # jagged, but keeps its heading
+                heading += lr.normal(0, 0.06)
+                nx, ny = px + math.cos(ang) * 0.035, py + math.sin(ang) * 0.035
+                dist += 0.035
+                segs.append((px, py, nx, ny, w, dist))
+                if depth > 0 and lr.random() < 0.12:
+                    crack(nx, ny, ang + lr.choice([-1, 1]) * lr.uniform(0.5, 1.1),
+                          length * lr.uniform(0.25, 0.5), w * 0.6, depth - 1, dist)
+                px, py = nx, ny
+                w *= 0.97
+                if math.hypot(px, py) > 0.47:
+                    break
+
+        k = int(lr.integers(9, 12))
+        for i in range(k):
+            ang = 2 * math.pi * (i + lr.uniform(-0.25, 0.25)) / k
+            crack(math.cos(ang) * 0.03, math.sin(ang) * 0.03, ang, lr.uniform(0.3, 0.46),
+                  lr.uniform(0.009, 0.014), 2, 0.0)
+        st["segs"] = segs
+    grow = 0.5 * ease_out(min(t / 0.15, 1.0), 2)          # crack front distance from centre
+    core = np.zeros((n, n))
+    glow = np.zeros((n, n))
+    for ax, ay, bx, by, w, dist in st["segs"]:
+        if dist > grow:
+            continue
+        d = seg_dist(x, y, ax, ay, bx, by)
+        core = np.maximum(core, smooth(w, w * 0.25, d))
+        glow = np.maximum(glow, smooth(w * 5, 0, d) * 0.5)
+    crater = smooth(0.09, 0.0, r) * 0.9 + smooth(0.16, 0.06, r) * 0.35
+    heat = 1.0 - smooth(0.2, 0.9, t)                        # glow cools down
+    v = np.clip(core * (0.6 + 0.4 * heat) + glow * heat + crater * heat, 0, 1)
+    fade = 1 - smooth(0.75, 1.0, t)
+    return v, np.clip(core + glow * heat + crater * 0.8, 0, 1) * fade
+
+
+def fx_aura(t, n, rng, st):
+    """Rising energy wisps inside a flame-shaped envelope. Loops seamlessly:
+    the strand noise scrolls up exactly one tile per loop."""
+    x, y, r, a = coords(n)
+    if "strands" not in st:
+        st["strands"] = aniso_fbm((n, n), rng, 8, 2, 4)
+        st["warp"] = aniso_fbm((n, n), rng, 2, 2, 2)
+        st["fine"] = aniso_fbm((n, n), rng, 18, 4, 3)
+    py, px = np.mgrid[0:n, 0:n].astype(float)
+    scroll = t * n
+    warp = (sample_tile(st["warp"], py + scroll * 0.5, px) - 0.5) * n * 0.15
+    s1 = sample_tile(st["strands"], py + scroll, px + warp)
+    s2 = sample_tile(st["fine"], py + scroll * 2, px + warp * 1.3)
+    h = np.clip(y + 0.5, 0, 1)                         # 0 at the bottom, 1 at the top
+    width = 0.40 * (1 - h) ** 0.75 + 0.02
+    env = smooth(width, width * 0.2, np.abs(x + (sample_tile(st["warp"], py + scroll, px) - 0.5) * 0.05))
+    env *= smooth(0.0, 0.14, h) * (1 - smooth(0.55, 0.98, h))
+    wisps = smooth(0.42, 0.78, s1 * 0.7 + s2 * 0.3)
+    core = smooth(0.22, 0.0, np.abs(x)) * smooth(0.0, 0.1, h) * (1 - smooth(0.15, 0.6, h))
+    v = np.clip(wisps * env + core * 0.6, 0, 1)
+    return np.clip(v * 1.2, 0, 1), np.clip(wisps * env * 1.25 + core * 0.45, 0, 1)
 
 
 def fx_orb(t, n, rng, st):
@@ -366,7 +527,7 @@ def fx_ring_burst(t, n, rng, st):
 EFFECTS = {
     "shockwave": fx_shockwave, "slash": fx_slash, "sparks": fx_sparks, "impact": fx_impact,
     "smoke": fx_smoke, "explosion": fx_explosion, "lightning": fx_lightning, "orb": fx_orb,
-    "flame": fx_flame, "ring_burst": fx_ring_burst,
+    "flame": fx_flame, "ring_burst": fx_ring_burst, "cracks": fx_cracks, "aura": fx_aura,
 }
 
 # colour ramps for --colored (heat 0..1 -> RGB)
@@ -390,6 +551,101 @@ def ramp(v, stops):
 def hex_rgb(h):
     h = h.lstrip("#")
     return tuple(int(h[i:i + 2], 16) for i in (0, 2, 4))
+
+
+# --------------------------------------------------------- static textures ---
+# Single images (FlipbookLayout None) for Beams, Trails, flat ground decals and
+# sparks. White on alpha so Color tints them in Roblox.
+
+def tex_rune(n=1024, seed=1, arms=6):
+    """Magic circle: double outer ring, tick band, glyph band, star polygon,
+    inner ring and a snowflake core. Rotate it with RotSpeed on a flat emitter
+    or a spinning decal; tint it per element."""
+    rng = np.random.default_rng(seed)
+    x, y, r, a = coords(n)
+    px = 1.0 / n
+    def ring(R, w):
+        return np.clip(1 - np.abs(r - R) / (w + px), 0, 1)
+    def line(ax, ay, bx, by, w):
+        return np.clip(1 - seg_dist(x, y, ax, ay, bx, by) / (w + px), 0, 1)
+    v = np.maximum.reduce([ring(0.475, 0.004), ring(0.455, 0.0022), ring(0.33, 0.003),
+                           ring(0.255, 0.0025), ring(0.10, 0.003)])
+    # tick band between the outer rings
+    ticks = 96
+    k = np.round(a / (2 * np.pi) * ticks) / ticks * 2 * np.pi
+    tick = (np.abs(a - k) * r < 0.0018 + px) & (r > 0.457) & (r < 0.473)
+    v = np.maximum(v, tick * 1.0)
+    # glyph band: short procedural marks in sectors between r 0.345 and 0.44
+    sectors = 36
+    for i in range(sectors):
+        a0 = (i + 0.2) / sectors * 2 * np.pi
+        for _ in range(rng.integers(2, 4)):
+            r0, r1 = rng.uniform(0.35, 0.43, 2)
+            d0, d1 = rng.uniform(0, 0.6 / sectors * 2 * np.pi, 2)
+            ax, ay = r0 * np.cos(a0 + d0), r0 * np.sin(a0 + d0)
+            bx, by = r1 * np.cos(a0 + d1), r1 * np.sin(a0 + d1)
+            v = np.maximum(v, line(ax, ay, bx, by, 0.0022) * 0.9)
+    # star polygon (two interlocked triangles for 6 arms)
+    pts = [(0.33 * np.cos(np.pi / 2 + i * 2 * np.pi / arms), 0.33 * np.sin(np.pi / 2 + i * 2 * np.pi / arms))
+           for i in range(arms)]
+    step = 2 if arms % 2 == 0 else 2
+    for i in range(arms):
+        ax, ay = pts[i]
+        bx, by = pts[(i + step) % arms]
+        v = np.maximum(v, line(ax, ay, bx, by, 0.0028))
+        v = np.maximum(v, np.clip(1 - np.abs(np.hypot(x - ax, y - ay) - 0.02) / (0.0025 + px), 0, 1))
+    # snowflake core: arms with side branches
+    for i in range(arms):
+        ang = np.pi / 2 + i * 2 * np.pi / arms
+        cx, cy = np.cos(ang), np.sin(ang)
+        v = np.maximum(v, line(0, 0, 0.24 * cx, 0.24 * cy, 0.003))
+        for t, L in ((0.09, 0.05), (0.16, 0.035)):
+            bx, by = t * cx, t * cy
+            for s in (-1, 1):
+                ang2 = ang + s * np.pi / 3
+                v = np.maximum(v, line(bx, by, bx + L * np.cos(ang2), by + L * np.sin(ang2), 0.0024))
+    glow = v.copy()
+    for _ in range(3):   # cheap blur for a soft halo
+        glow = (glow + np.roll(glow, 3, 0) + np.roll(glow, -3, 0) + np.roll(glow, 3, 1) + np.roll(glow, -3, 1)) / 5
+    alpha = np.clip(v + glow * 0.9, 0, 1) * (r < 0.495)
+    rgb = np.ones(alpha.shape + (3,))
+    return Image.fromarray((np.dstack([rgb, alpha[..., None]]) * 255).astype(np.uint8), "RGBA")
+
+
+def tex_beam(w=512, h=128, seed=1):
+    """Tileable energy streaks for a Beam/Trail texture (TextureMode Wrap,
+    TextureSpeed 1-4). Seamless along U; bright core line, soft edges."""
+    rng = np.random.default_rng(seed)
+    streak = aniso_fbm((h, w), rng, 2, 18, 4)
+    fine = aniso_fbm((h, w), rng, 6, 40, 3)
+    v = (np.arange(h) + 0.5) / h - 0.5
+    prof = np.exp(-(v / 0.22) ** 2)[:, None]
+    core = np.exp(-(v / 0.035) ** 2)[:, None]
+    s = np.clip((streak - 0.35) * 2.2, 0, 1) * 0.75 + np.clip((fine - 0.5) * 3, 0, 1) * 0.35
+    alpha = np.clip(prof * (0.25 + s) + core * 0.9, 0, 1)
+    rgb = np.ones((h, w, 3))
+    return Image.fromarray((np.dstack([rgb, alpha[..., None]]) * 255).astype(np.uint8), "RGBA")
+
+
+def tex_shard(n=256, seed=1):
+    """Ice shard / crystal spark: long thin diamond with a hot centre line.
+    Use with Orientation VelocityParallel for streaking shards."""
+    x, y, r, a = coords(n)
+    d = np.abs(x) / 0.09 + np.abs(y) / 0.48
+    body = np.clip(1 - d, 0, 1) ** 0.6
+    edge = np.clip(1 - np.abs(x) / 0.012, 0, 1) * np.clip(1 - np.abs(y) / 0.46, 0, 1)
+    glow = np.exp(-(r / 0.12) ** 2) * 0.5
+    alpha = np.clip(body * 0.8 + edge + glow, 0, 1)
+    rgb = np.ones(alpha.shape + (3,))
+    return Image.fromarray((np.dstack([rgb, alpha[..., None]]) * 255).astype(np.uint8), "RGBA")
+
+
+TEXTURES = {"rune": tex_rune, "beam": tex_beam, "shard": tex_shard}
+TEXTURE_INFO = {
+    "rune": "magic circle for flat ground decals / flat particles (spin with RotSpeed)",
+    "beam": "tileable energy streaks for Beam/Trail textures (TextureMode Wrap, TextureSpeed 1-4)",
+    "shard": "ice shard / crystal spark, use with VelocityParallel",
+}
 
 
 # ------------------------------------------------------------------- make ---
@@ -533,8 +789,10 @@ def luau_preset(name, meta, asset_id="0"):
         f"e.LightEmission = {meta['light_emission']}",
         "e.LightInfluence = 0",
         f"e.Orientation = Enum.ParticleOrientation.{meta['orientation']}",
-        "e.Speed = NumberRange.new(0)",
-        "e.Rotation = NumberRange.new(0, 360)" if meta["effect"] in ("shockwave", "sparks", "impact", "smoke", "ring_burst", "orb")
+        "e.Speed = NumberRange.new(0.01)  -- tiny upward speed + VelocityPerpendicular = lies flat\n"
+        "e.EmissionDirection = Enum.NormalId.Top" if meta["orientation"] == "VelocityPerpendicular"
+        else "e.Speed = NumberRange.new(0)",
+        "e.Rotation = NumberRange.new(0, 360)" if meta["effect"] in ("shockwave", "sparks", "impact", "smoke", "ring_burst", "orb", "cracks")
         else "e.Rotation = NumberRange.new(0)",
         "e.LockedToPart = true",
         "e.ZOffset = 0.5",
@@ -587,6 +845,11 @@ def main(argv=None):
     lu.add_argument("--asset-id", default="0")
     lu.add_argument("--grid", type=int, choices=[2, 4, 8], help="override the sheet's grid")
 
+    tx = sub.add_parser("texture", help="static textures: " + ", ".join(sorted(TEXTURES)))
+    tx.add_argument("kind", choices=sorted(TEXTURES))
+    tx.add_argument("--out", required=True)
+    tx.add_argument("--seed", type=int, default=1)
+
     sub.add_parser("list")
     a = ap.parse_args(argv)
 
@@ -594,6 +857,17 @@ def main(argv=None):
         for k, v in PRESETS.items():
             print(f"{k:11s} {v['mode']:8s} life {v['lifetime']:<5} size {v['size']:<3} "
                   f"LE {v['light_emission']}  {v['desc']}")
+        for k, v in TEXTURE_INFO.items():
+            print(f"{k:11s} texture  {v}  (rbx_vfx.py texture {k} --out {k}.png)")
+        return
+    if a.cmd == "texture":
+        im = TEXTURES[a.kind](seed=a.seed)
+        os.makedirs(os.path.dirname(os.path.abspath(a.out)), exist_ok=True)
+        im.save(a.out)
+        with open(os.path.splitext(a.out)[0] + ".json", "w") as f:
+            json.dump({"file": os.path.basename(a.out), "texture": a.kind, "layout": "None", "grid": 1,
+                       "frames": 1, "size": list(im.size)}, f, indent=2)
+        print(f"[texture] {a.kind} -> {a.out} ({im.size[0]}x{im.size[1]})")
         return
     if a.cmd == "make":
         colored = True if a.colored else (False if a.gray else None)

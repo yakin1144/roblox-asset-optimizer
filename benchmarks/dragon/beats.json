@@ -1,0 +1,33 @@
+{
+  "fps": 30,
+  "end": 499,
+  "clips": "Idle_Breathe:0-60,Roar,BreathCharge@0.6,BreathRelease:0-60~3,BreathRecover@0.75~4,Idle_Breathe:0-30,Evolve,AscendedIdle:0-90",
+  "awaken": 100,
+  "charge": 175,
+  "release": 212,
+  "beam_full": 216,
+  "beam_off": 266,
+  "retract_end": 276,
+  "recover": 268,
+  "shatter": 300,
+  "evolve": 310,
+  "gather": 340,
+  "expand": 367,
+  "pose": 391,
+  "burst": 394,
+  "stable": 415,
+  "fade": 480,
+  "target": [0, 0, -30],
+  "palette": {
+    "core": "#ffffff",
+    "cyan": "#9fefff",
+    "azure": "#47c9ff",
+    "deep": "#2a6bff",
+    "violet": "#8b7bff"
+  },
+  "tiers": {
+    "Hatchling": {"emissive": 0.35, "light": 60},
+    "Awakened": {"emissive": 1.1, "light": 260},
+    "Ascended": {"emissive": 2.4, "light": 520}
+  }
+}

@@ -1,6 +1,6 @@
 ---
 name: roblox-asset-optimizer
-description: All-round Roblox creation toolkit (Blender + Luau). 3D models (optimize under 20k tris, bake, PBR quality upgrades), R15 rigs and pro animations, retarget Mixamo/CC0 mocap, VFX (particles, flipbooks, beams, trails, mesh VFX, hit juice), SFX (synthesised sounds, Audio API mixer), character movement (sprint, dash, double/wall jump, slide, Character Controller Library), cutscenes and Roblox-style videos. Use for any Roblox model, animation, VFX, SFX, movement, rig, cutscene or .rbxm work.
+description: All-round Roblox creation toolkit (Blender + Luau). 3D models (optimize under 20k tris, bake, PBR quality upgrades), R15 rigs and pro animations, retarget Mixamo/CC0 mocap, VFX (particles, flipbooks, beams, trails, mesh VFX, hit juice), SFX (synthesised sounds, Audio API mixer), character movement (sprint, dash, double/wall jump, slide, Character Controller Library), cutscenes and Roblox-style videos, creature auras / abilities / evolutions with server-validated game code. Use for any Roblox model, animation, VFX, SFX, movement, rig, creature, aura, cutscene or .rbxm work.
 ---
 
 # Roblox Creation Toolkit
@@ -22,6 +22,12 @@ Pick the row that matches the request, read the reference, run the tool:
 | Movement: sprint, dash, jumps, slide | `luau/MovementKit.luau`, `luau/ProceduralAnim.luau` | `references/movement.md` |
 | In-game cutscene | `scripts/rbx_cutscene.py` | `references/cutscenes-and-cinematics.md` |
 | Rendered video / show | `scripts/rbx_cinematic.py` | `references/cutscenes-and-cinematics.md` |
+| VFX in a rendered video, trailer or thumbnail | `scripts/rbx_fx3d.py` | `references/vfx.md` section 9, `examples/aura-showcase/` |
+| Creature tiers, auras, abilities, evolutions (render) | `scripts/rbx_creature.py`, `rbx_fx3d.py` | `references/creatures-and-auras.md`, `benchmarks/dragon/` |
+| Auras and abilities in game (tiers, LOD, server damage) | `luau/AuraKit.luau`, `luau/BreathLogic.luau`, `luau/ProjectileLogic.luau` | `examples/dragon-breath/README.md`, `examples/dragon-fireball/README.md` |
+| Sound QC, cue sheet, sync check | `rbx_sfx.py check / cue / sync` | `references/sfx.md` section 6 |
+| Big or "pro quality" job: brief, review, refine | `templates/` | `references/production-loop.md`, `references/quality-rubric.md` |
+| Something failed | - | `references/troubleshooting.md` |
 | Find tutorials, tools, free assets | - | `references/resources.md`, `assets/CREDITS.md` |
 | Faster interactive Blender + QA (if installed) | Baku (`ba`) | `references/baku.md` |
 
@@ -37,14 +43,15 @@ Python 3 (numpy + Pillow), no Blender. Luau modules go in ReplicatedStorage.
 3. **Client-side cosmetics.** Server decides what happened; every client plays
    VFX/SFX locally (`FireAllClients`). Never spawn VFX on the server.
 4. **Show, then deliver.** Render a preview (GIF, contact sheet, MP4) and look
-   at it before reporting.
+   at it before reporting. For big jobs, get an independent review against
+   `references/quality-rubric.md` (at most 4 rounds).
 5. **Licences.** Only bundle CC0 or self-generated assets. Link everything
    else. Purchased packs never go into deliverables or this skill.
 
 ## VFX
 
 ```bash
-python rbx_vfx.py list                                 # 10 effects + settings
+python rbx_vfx.py list                                 # 12 effects + settings (incl. aura, cracks)
 python rbx_vfx.py make slash --out slash.png --preview # 1024 8x8 flipbook + .json + .gif
 python rbx_vfx.py make explosion --colored --out boom.png
 python rbx_vfx.py pack "renders/fx_####.png" --out fx.png  # Blender/EmberGen frames -> sheet
@@ -109,10 +116,14 @@ https://particlefx.studio/roblox, https://particlefx.studio/engines/roblox.
 ## SFX
 
 ```bash
-python rbx_sfx.py list                                   # 21 presets
+python rbx_sfx.py list                                   # 41 presets (roar, beam loop, shatter, fireball...)
 python rbx_sfx.py make hit --variants 4 --out hit.ogg    # pitch-varied set
 python rbx_sfx.py layer swing.wav hit.wav@0.18 --out combo.wav
+python rbx_sfx.py check sfx/*.wav                         # clipping, true peak, LUFS, loop seams
+python rbx_sfx.py cue cues.json --out soundtrack.wav      # sounds placed by frame
+python rbx_sfx.py sync cues.json final.mp4                # each hit within 1 frame?
 ```
+A cue at frame N plays when frame N appears: `(N - start_frame) / fps`.
 Generated sounds are CC0 (`assets/sfx/generated/`). Upload: mp3/ogg/wav/flac,
 < 20 MB, < 7 min, <= 48 kHz. Play with the **Audio API** (`AudioPlayer.Asset`,
 `AudioEmitter`, `Wire`), not `Sound`. `SFXKit` (set `SoundService.ListenerLocation
@@ -156,6 +167,38 @@ blender -b -P rbx_animate.py -- preview --blend anims.blend --action Walk --out 
 - Markers `Hit`, `SwingStart`, `SwingEnd` drive VFX, SFX and hitboxes.
 - Studio import, Luau playback, Animation Graphs: `references/ingame-animation.md`.
 
+## Creatures, auras and abilities
+
+```bash
+blender -b -P rbx_creature.py -- stage --model Dragon.fbx --textures Textures \
+    --clips clips/*.rbxm --tint "#7fd4ff" --out dragon.blend --sockets-json sockets.json
+blender -b -P rbx_creature.py -- sequence --blend dragon.blend --out shot.blend \
+    --clips "Idle:0-60,Roar,Charge@0.6,Release:0-60~3,Recover@0.75~4"
+blender -b -P rbx_fx3d.py -- --blend scene.blend --spec fx.json --save scene_fx.blend
+```
+`Name:a-b` frame range, `@0.6` speed, `~3` cross-fade frames. Tiers: each adds
+a sharp and a soft layer; glow = EmissiveStrength on the creature's own mask
+(0.35 / 1.1 / 2.4; big values clamp to white in Roblox). Ability phases:
+anticipation, charge, release, beam / projectile, impact, dissipation,
+recovery, cleanup. Evolution: prepare, gather, expand, pose, burst, new state,
+stabilise, clean end. In game: `AuraKit.new(model, config):setTier("Awakened")`
+(client; sockets follow animated bones, LOD, `destroy()` cleans up) and
+`BreathLogic` / `ProjectileLogic` on the server (cooldown, aim clamp, beam or
+cone targets; or a Spherecast flight and blast; damage only on the server).
+Client cosmetics go in a module with the engine calls injected
+(`DragonBreathFX`, `FireballFX`): every step at `startedAt + t` on the server
+clock, every connection, timer and instance ended on cleanup and on
+untag/stream-out, animation tracks loaded once, rates scaled by LOD band; the
+tests play whole casts on a virtual clock.
+Shaped emitters (Sphere, Box) need a part: on an Attachment they emit from a
+point, so give moving shapes a bone socket with `volume`. Worked examples:
+`benchmarks/dragon/` + `examples/dragon-breath/` (frost beam, tiers,
+evolution) and `benchmarks/lava-fireball/` + `examples/dragon-fireball/`
+(second rig, fire projectile), each rebuilt by its `make.sh`; tests:
+`tests/luau/run.sh`. Renders: cut camera shots half a frame early or motion
+blur double-exposes the first frame; `camera_fade` on smoke that sweeps past
+the lens; tint alpha smoke in the scene's colour.
+
 ## Cutscenes and videos
 
 ```bash
@@ -166,6 +209,12 @@ blender -b ep.blend -P rbx_cinematic.py -- render --out ep.mp4 --audio voice.wav
 ```
 Cutscene: `.rbxmx` with camera CFrames, FOV, object tracks, marker events and a
 `CutscenePlayer` module (Empty `CutsceneOrigin` = relative to a Part).
+
+VFX shots (power-ups, fights, trailers): bake effects with `rbx_fx3d.py --spec
+fx.json` (ParticleEmitter names and units; emitters, trails, lightning, rings,
+slash waves, energy pillars, debris, lights, glow outlines), then
+`setup --look night --bloom 0.8` and `render --impact-frames 80,143 --gif out.gif`.
+Worked example: `examples/aura-showcase/` (`make.sh`).
 
 ---
 

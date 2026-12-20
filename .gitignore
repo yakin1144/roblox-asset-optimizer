@@ -4,3 +4,5 @@ __pycache__/
 *_roblox/
 .DS_Store
 Thumbs.db
+# benchmark work folders hold the creature files and renders (not ours to publish)
+benchmarks/*/work/
