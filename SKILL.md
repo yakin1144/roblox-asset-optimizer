@@ -1,6 +1,6 @@
 ---
 name: roblox-asset-optimizer
-description: Roblox + Blender production toolkit - optimize AI/high-poly models for Roblox (smooth shading, decimate, bake, split under 20k tris), build R15 rigs and pro-quality animations (idle, walk, run, jump, fall, land, attack, hit) benchmarked against 636 pro Roblox animations, import/analyse .rbxm animation packs, export Blender cameras as in-game cutscenes with a Luau player, and render Roblox-style animated videos/shows. Use for any Roblox model, animation, rig, cutscene, Animation Graph, .rbxm KeyframeSequence, or Roblox-style video work in Blender.
+description: Roblox + Blender production toolkit - optimize AI/high-poly models for Roblox (smooth shading, decimate, bake, split under 20k tris), build R15 rigs and pro-quality animations (idle, walk, run, jump, fall, land, attack, hit) benchmarked against 636 pro Roblox animations, import/analyse .rbxm animation packs, set up flipbook VFX (ParticleEmitter flipbooks), export Blender cameras as in-game cutscenes with a Luau player, and render Roblox-style animated videos/shows. Use for any Roblox model, animation, rig, cutscene, flipbook VFX, Animation Graph, .rbxm KeyframeSequence, or Roblox-style video work in Blender.
 ---
 
 # Roblox + Blender Toolkit
@@ -12,6 +12,7 @@ Four jobs, one skill. Pick the section that matches the request:
 | Make a model Roblox-ready | `scripts/roblox_optimize.py` | this file, "Assets" below |
 | In-game character animation | `scripts/rbx_animate.py` | `references/animation-craft.md`, `references/ingame-animation.md` |
 | In-game cutscene (camera) | `scripts/rbx_cutscene.py` | `references/cutscenes-and-cinematics.md` |
+| Flipbook VFX (ParticleEmitter) | `scripts/PlayLoop.luau` | this file, "VFX flipbooks" |
 | Animated video / show / trailer | `scripts/rbx_cinematic.py` (+ `rbx_animate.py`) | `references/animation-craft.md`, `references/cutscenes-and-cinematics.md` |
 | Read / study / import Roblox animations (.rbxm, .rbxmx) | `scripts/rbx_keyframes.py` | `references/ingame-animation.md` |
 | Faster interactive Blender + QA (if installed) | Baku (`ba`) | `references/baku.md` |
@@ -64,6 +65,87 @@ Produces `Intro.rbxmx` (Insert from File in Studio) holding per-frame camera
 CFrames, FOV, object tracks and marker events, plus a `CutscenePlayer` module
 (letterbox, skip, HUD hide, camera restore). The Empty `CutsceneOrigin` makes
 it relative to a Part. See `references/cutscenes-and-cinematics.md`.
+
+## VFX flipbooks
+
+Free Roblox VFX Pack from ParticleFX Studio (<https://particlefx.studio/roblox/free-vfx-pack>):
+24 flipbook PNGs for a `ParticleEmitter`. Each PNG is a square grid of frames
+that **one particle** plays start to finish, so a whole explosion, slash or aura
+is a single particle. The PNGs are not in this repo (the licence forbids
+reuploading the pack); download it from the link above.
+
+**Set up one effect**
+1. Studio: View > Asset Manager > Import the PNG. When it has uploaded,
+   right-click it > Copy Asset ID.
+2. Insert a Part where the effect plays (Anchored on, CanCollide off,
+   Transparency 1). Add an Attachment, and inside it a ParticleEmitter named `Flipbook`.
+3. Set `Texture` to `rbxassetid://<your image id>` and apply the shared settings
+   below plus the effect's row from the table. Set both Lifetime values
+   (min and max) to the same number. Size is in studs.
+4. Add a Script to the Part, set its RunContext to Client, and paste
+   `scripts/PlayLoop.luau`. It plays one particle per cycle.
+
+**Shared ParticleEmitter settings (every effect)**
+`FlipbookMode OneShot`, `Rate 0`, `Speed 0`, `Rotation 0`, `RotSpeed 0`,
+`Size 6`, `LightInfluence 0`, `Orientation FacingCamera`, `LockedToPart true`,
+`FlipbookStartRandom false`, `FlipbookBlendFrames true`
+(**except Checkpoint Activated: `FlipbookBlendFrames false`**).
+
+**Play script** (`scripts/PlayLoop.luau`)
+```lua
+-- A Script inside the part. In Properties, set its RunContext to Client.
+local emitter = script.Parent:WaitForChild("Attachment"):WaitForChild("Flipbook")
+local cycle = emitter.Lifetime.Max
+
+-- A looping effect: one particle per cycle, each playing the whole flipbook.
+while true do
+	emitter:Clear()
+	emitter:Emit(1)
+	task.wait(cycle)
+end
+
+-- A one-shot instead: call emitter:Clear() and emitter:Emit(1) once, when it should play.
+```
+
+**The 24 effects**
+
+| Effect | File | FlipbookLayout | Lifetime (s) | LightEmission |
+|---|---|---|---|---|
+| Anime Impact Frame | `anime-impact-frame-roblox-8x8.png` | Grid8x8 | 1 | 0 |
+| Counter Hit Flash | `counter-hit-flash-roblox-8x8.png` | Grid8x8 | 1 | 1 |
+| Ground Slam Crater | `ground-slam-crater-roblox-8x8.png` | Grid8x8 | 1.5 | 0 |
+| Katana Combo | `katana-combo-roblox-4x4.png` | Grid4x4 | 0.6 | 1 |
+| Blazing Combo | `blazing-combo-roblox-8x8.png` | Grid8x8 | 1 | 1 |
+| Frost Edge | `frost-edge-roblox-8x8.png` | Grid8x8 | 1.3 | 0 |
+| Lightning Charge Aura | `lightning-charge-aura-roblox-8x8.png` | Grid8x8 | 1.6 | 0 |
+| Energy Aura | `energy-aura-roblox-8x8.png` | Grid8x8 | 2 | 0 |
+| Regeneration | `regeneration-roblox-8x8.png` | Grid8x8 | 2.4 | 1 |
+| Rolling Fireball Explosion | `rolling-fireball-explosion-roblox-8x8.png` | Grid8x8 | 2.4 | 0 |
+| Plasma Detonation | `plasma-detonation-roblox-8x8.png` | Grid8x8 | 1.25 | 1 |
+| Comic Kaboom | `comic-kaboom-roblox-8x8.png` | Grid8x8 | 1.4 | 0 |
+| Rebirth Burst | `rebirth-burst-roblox-8x8.png` | Grid8x8 | 2 | 1 |
+| Pet Egg Hatch | `pet-egg-hatch-roblox-8x8.png` | Grid8x8 | 2.4 | 0 |
+| Gem Shower | `gem-shower-roblox-8x8.png` | Grid8x8 | 2 | 0 |
+| Tower Upgrade | `tower-upgrade-roblox-8x8.png` | Grid8x8 | 1.6 | 1 |
+| Enemy Defeat Coin Drop | `enemy-defeat-coin-drop-roblox-8x8.png` | Grid8x8 | 1.3 | 0 |
+| Frost Nova | `frost-nova-roblox-8x8.png` | Grid8x8 | 1.6 | 1 |
+| Win Pad | `win-pad-roblox-8x8.png` | Grid8x8 | 2 | 0 |
+| Checkpoint Activated | `checkpoint-activated-roblox-8x8.png` | Grid8x8 | 2 | 0 |
+| Speed Boost Pad | `speed-boost-pad-roblox-8x8.png` | Grid8x8 | 0.8 | 1 |
+| Achievement Unlocked | `achievement-unlocked-roblox-8x8.png` | Grid8x8 | 2.8 | 0 |
+| Quest Complete | `quest-complete-roblox-8x8.png` | Grid8x8 | 2.4 | 0 |
+| Cooldown Ready | `cooldown-ready-roblox-8x8.png` | Grid8x8 | 2.2 | 1 |
+
+More effects, recolouring and an AI effect builder: <https://particlefx.studio/roblox>,
+<https://particlefx.studio/studio>, <https://particlefx.studio/agent>. Every
+emitter property: <https://particlefx.studio/engines/roblox>.
+
+**Licence:** use the effects in any game, including games that earn Robux. Do
+not resell or reupload the pack itself as an effect pack.
+**Credit (Comic Kaboom):** sprites from *Free VFX Asset Pack* by CodeManu,
+CC BY 4.0 (<https://codemanu.itch.io/vfx-free-pack>,
+<https://creativecommons.org/licenses/by/4.0/>), cropped, repacked and
+rendered into flipbooks. Include this credit in any game that uses Comic Kaboom.
 
 ## Cinematic videos / shows
 
