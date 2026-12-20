@@ -1,0 +1,16 @@
+{
+  "desc": "Branching flickering bolt",
+  "mode": "OneShot",
+  "lifetime": 0.3,
+  "size": 10,
+  "light_emission": 1,
+  "color": "#9fd8ff",
+  "orientation": "FacingCamera",
+  "count": 1,
+  "colored_default": false,
+  "effect": "lightning",
+  "file": "lightning_grid8x8.png",
+  "layout": "Grid8x8",
+  "grid": 8,
+  "frames": 64
+}

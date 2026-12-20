@@ -1,317 +1,221 @@
 ---
 name: roblox-asset-optimizer
-description: Roblox + Blender production toolkit - optimize AI/high-poly models for Roblox (smooth shading, decimate, bake, split under 20k tris), build R15 rigs and pro-quality animations (idle, walk, run, jump, fall, land, attack, hit) benchmarked against 636 pro Roblox animations, import/analyse .rbxm animation packs, set up flipbook VFX (ParticleEmitter flipbooks), export Blender cameras as in-game cutscenes with a Luau player, and render Roblox-style animated videos/shows. Use for any Roblox model, animation, rig, cutscene, flipbook VFX, Animation Graph, .rbxm KeyframeSequence, or Roblox-style video work in Blender.
+description: All-round Roblox creation toolkit (Blender + Luau). 3D models (optimize under 20k tris, bake, PBR quality upgrades), R15 rigs and pro animations, retarget Mixamo/CC0 mocap, VFX (particles, flipbooks, beams, trails, mesh VFX, hit juice), SFX (synthesised sounds, Audio API mixer), character movement (sprint, dash, double/wall jump, slide, Character Controller Library), cutscenes and Roblox-style videos. Use for any Roblox model, animation, VFX, SFX, movement, rig, cutscene or .rbxm work.
 ---
 
-# Roblox + Blender Toolkit
+# Roblox Creation Toolkit
 
-Four jobs, one skill. Pick the section that matches the request:
+Source and full toolkit: https://github.com/yakin1144/roblox-asset-optimizer
+(`scripts/`, `luau/`, `references/`, `assets/` live there; clone it to use them).
 
-| Job | Script | Read first |
+Pick the row that matches the request, read the reference, run the tool:
+
+| Job | Tool | Read first |
 |---|---|---|
-| Make a model Roblox-ready | `scripts/roblox_optimize.py` | this file, "Assets" below |
-| In-game character animation | `scripts/rbx_animate.py` | `references/animation-craft.md`, `references/ingame-animation.md` |
-| In-game cutscene (camera) | `scripts/rbx_cutscene.py` | `references/cutscenes-and-cinematics.md` |
-| Flipbook VFX (ParticleEmitter) | `scripts/PlayLoop.luau` | this file, "VFX flipbooks" |
-| Animated video / show / trailer | `scripts/rbx_cinematic.py` (+ `rbx_animate.py`) | `references/animation-craft.md`, `references/cutscenes-and-cinematics.md` |
-| Read / study / import Roblox animations (.rbxm, .rbxmx) | `scripts/rbx_keyframes.py` | `references/ingame-animation.md` |
+| Make a model Roblox-ready | `scripts/roblox_optimize.py` | "Assets" below |
+| Make a model look better | `roblox_optimize.py --bake full` + checklist | `references/modelling-quality.md` |
+| Character animation | `scripts/rbx_animate.py` | `references/animation-craft.md`, `references/ingame-animation.md` |
+| Use free mocap (Mixamo, CC0 packs) | `scripts/rbx_retarget.py` | `references/movement.md` |
+| Read / import .rbxm animations | `scripts/rbx_keyframes.py` | `references/ingame-animation.md` |
+| VFX: flipbooks, particles, beams, trails | `scripts/rbx_vfx.py`, `luau/VFXKit.luau`, `scripts/PlayLoop.luau` | `references/vfx.md` |
+| SFX: make, mix, play sounds | `scripts/rbx_sfx.py`, `luau/SFXKit.luau` | `references/sfx.md` |
+| Movement: sprint, dash, jumps, slide | `luau/MovementKit.luau`, `luau/ProceduralAnim.luau` | `references/movement.md` |
+| In-game cutscene | `scripts/rbx_cutscene.py` | `references/cutscenes-and-cinematics.md` |
+| Rendered video / show | `scripts/rbx_cinematic.py` | `references/cutscenes-and-cinematics.md` |
+| Find tutorials, tools, free assets | - | `references/resources.md`, `assets/CREDITS.md` |
 | Faster interactive Blender + QA (if installed) | Baku (`ba`) | `references/baku.md` |
 
-All scripts run headless with Blender 4.2 LTS or newer (tested on 5.3):
-`blender -b -P <script> -- <args>` (Windows: full path to `blender.exe`).
+Blender scripts run headless with Blender 4.2 LTS+ (tested on 5.3):
+`blender -b -P <script> -- <args>` (Windows: full path to `blender.exe`). `rbx_vfx.py` and `rbx_sfx.py` are plain
+Python 3 (numpy + Pillow), no Blender. Luau modules go in ReplicatedStorage.
 
-## Animation (in game)
+## Golden rules for "pro" Roblox work
+1. **Layer it.** Effects = anticipation, impact, body, dissipation. Sounds =
+   transient, body, tail. Hits = animation + VFX + SFX + hit-stop + shake.
+2. **Time it.** Fast in, slow out. Impact on a marker frame. Use the measured
+   timing tables in `animation-craft.md` and `vfx.md`.
+3. **Client-side cosmetics.** Server decides what happened; every client plays
+   VFX/SFX locally (`FireAllClients`). Never spawn VFX on the server.
+4. **Show, then deliver.** Render a preview (GIF, contact sheet, MP4) and look
+   at it before reporting.
+5. **Licences.** Only bundle CC0 or self-generated assets. Link everything
+   else. Purchased packs never go into deliverables or this skill.
+
+## VFX
 
 ```bash
-blender -b -P rbx_animate.py -- rig --out rig.blend                       # R15 rig, IK legs/arms
+python rbx_vfx.py list                                 # 10 effects + settings
+python rbx_vfx.py make slash --out slash.png --preview # 1024 8x8 flipbook + .json + .gif
+python rbx_vfx.py make explosion --colored --out boom.png
+python rbx_vfx.py pack "renders/fx_####.png" --out fx.png  # Blender/EmberGen frames -> sheet
+python rbx_vfx.py luau boom.png --asset-id 123          # ParticleEmitter Luau
+```
+Ready sheets + `VFXPresets.luau`: `assets/vfx/generated/`; 80 CC0 sprites:
+`assets/vfx/kenney-particle-pack/`.
+
+Flipbook essentials: `FlipbookLayout` Grid2x2/4x4/8x8 or Custom; sheet an exact
+multiple of the grid; `OneShot` = whole sheet once over `Lifetime` (bursts),
+`Loop` uses `FlipbookFramerate` (max 30); `LightEmission 1` for glow, 0 for
+smoke; `LightInfluence 0`; one-shot = `Rate 0` + `emitter:Clear(); emitter:Emit(1)`.
+
+`VFXKit`: `spawn(template, cframe)` (emits by `EmitCount`/`EmitDelay`/`EmitDuration`
+attributes, auto-cleans), `shake`, `hitstop`, `impactFrame`, `flash`, `fovKick`,
+`shockwaveRing`, `hit` (the whole juice stack).
+
+### Free Roblox VFX Pack (ParticleFX Studio), if the user has it
+24 flipbooks from https://particlefx.studio/roblox/free-vfx-pack; ask for the
+PNG or its asset ID (not stored here). Part (Anchored, CanCollide off,
+Transparency 1) > Attachment > ParticleEmitter `Flipbook`: FlipbookMode
+OneShot, Rate 0, Speed 0, Rotation 0, Size 6, LightInfluence 0, LockedToPart,
+FlipbookBlendFrames true, both Lifetime values equal. Upload: View > Asset
+Manager > Import, right-click > Copy Asset ID. Play it with `scripts/PlayLoop.luau`
+(a Script in the Part, RunContext = Client): one particle per cycle; for a
+one-shot call `emitter:Clear()` and `emitter:Emit(1)` once when it should play.
+
+| Effect | Layout | Lifetime | LightEmission |
+|---|---|---|---|
+| Anime Impact Frame | 8x8 | 1 | 0 |
+| Counter Hit Flash | 8x8 | 1 | 1 |
+| Ground Slam Crater | 8x8 | 1.5 | 0 |
+| Katana Combo | 4x4 | 0.6 | 1 |
+| Blazing Combo | 8x8 | 1 | 1 |
+| Frost Edge | 8x8 | 1.3 | 0 |
+| Lightning Charge Aura | 8x8 | 1.6 | 0 |
+| Energy Aura | 8x8 | 2 | 0 |
+| Regeneration | 8x8 | 2.4 | 1 |
+| Rolling Fireball Explosion | 8x8 | 2.4 | 0 |
+| Plasma Detonation | 8x8 | 1.25 | 1 |
+| Comic Kaboom | 8x8 | 1.4 | 0 |
+| Rebirth Burst | 8x8 | 2 | 1 |
+| Pet Egg Hatch | 8x8 | 2.4 | 0 |
+| Gem Shower | 8x8 | 2 | 0 |
+| Tower Upgrade | 8x8 | 1.6 | 1 |
+| Enemy Defeat Coin Drop | 8x8 | 1.3 | 0 |
+| Frost Nova | 8x8 | 1.6 | 1 |
+| Win Pad | 8x8 | 2 | 0 |
+| Checkpoint Activated (BlendFrames false) | 8x8 | 2 | 0 |
+| Speed Boost Pad | 8x8 | 0.8 | 1 |
+| Achievement Unlocked | 8x8 | 2.8 | 0 |
+| Quest Complete | 8x8 | 2.4 | 0 |
+| Cooldown Ready | 8x8 | 2.2 | 1 |
+
+Files are named `<effect-name>-roblox-8x8.png` (Katana: `-4x4`). Free in any
+game incl. Robux-earning; don't resell/reupload the pack. Comic Kaboom needs
+credit in any game that uses it: sprites from *Free VFX Asset Pack* by CodeManu,
+CC BY 4.0 (https://codemanu.itch.io/vfx-free-pack), cropped, repacked and
+rendered into flipbooks. More effects and every emitter property:
+https://particlefx.studio/roblox, https://particlefx.studio/engines/roblox.
+
+## SFX
+
+```bash
+python rbx_sfx.py list                                   # 21 presets
+python rbx_sfx.py make hit --variants 4 --out hit.ogg    # pitch-varied set
+python rbx_sfx.py layer swing.wav hit.wav@0.18 --out combo.wav
+```
+Generated sounds are CC0 (`assets/sfx/generated/`). Upload: mp3/ogg/wav/flac,
+< 20 MB, < 7 min, <= 48 kHz. Play with the **Audio API** (`AudioPlayer.Asset`,
+`AudioEmitter`, `Wire`), not `Sound`. `SFXKit` (set `SoundService.ListenerLocation
+= None` first): `init`, `play2D`, `playAt(id, part, {pitchJitter})`, `music`
+(crossfade, ducks under Voice), `setVolume(bus)`, `insertEffect`, `footstep`.
+
+## Movement
+
+`MovementKit.start(character, cfg)` from StarterCharacterScripts: sprint (FOV),
+dash, double jump, wall jump, slide, coyote time, jump buffer, camera tilt;
+callbacks `onDash/onJump/onSlide/onLand` for VFX/SFX. New projects can use the
+**Character Controller Library** (custom abilities: `AbilityDefinition` with
+Labels / StartsWhen / RunsWhile / TimedLabels; callbacks must not yield).
+`ProceduralAnim`: `lean`, `lookAt` (IKControl), `footPlant`. Feel numbers and
+the CCL dash example are in `references/movement.md`.
+
+## Animation
+
+```bash
+blender -b -P rbx_animate.py -- rig --out rig.blend
 blender -b -P rbx_animate.py -- generate --blend rig.blend --anims all --out anims.blend
+blender -b -P rbx_retarget.py -- --rig rig.blend --source Run.fbx --in-place --out run.blend
 blender -b -P rbx_animate.py -- polish --blend anims.blend --action Attack --hitstop 11:3
-blender -b -P rbx_animate.py -- benchmark --blend anims.blend              # score vs pro packs
+blender -b -P rbx_animate.py -- benchmark --blend anims.blend
 blender -b -P rbx_animate.py -- validate --blend anims.blend
-blender -b -P rbx_animate.py -- export --blend anims.blend --out ./fbx      # 1 FBX per action
+blender -b -P rbx_animate.py -- export --blend anims.blend --out ./fbx
 blender -b -P rbx_animate.py -- preview --blend anims.blend --action Walk --out walk.mp4
 ```
-- `generate` makes **starter** clips: idle, walk, run, jumpstart, fall, land,
-  attack, hit, plus a long cutscene `jump`. Their timing is tuned to the medians of 636 pro
-  Roblox animations (`references/animation-craft.md` has the table).
-  They're pose-to-pose with anticipation, weight, overlap, arcs, IK-planted
-  feet and seamless loops. They're a strong first pass, not a finished hero
-  animation: always offer a polish pass and show the preview.
-- `polish`: `--overlap 1.5` (follow-through), `--ease`, `--cycle`,
-  `--retime 0.8` (faster), `--hitstop FRAME:LEN`.
-- Body motion lives on **LowerTorso**; never key HumanoidRootPart.
-- For a custom animation request (e.g. "a backflip"), write the keys yourself
-  with the `Keyer` helper in `rbx_animate.py` (`k.loc(bone, frame, x, y, z)`
-  in studs, `k.rot(bone, frame, x, y, z)` in degrees), following the timing
-  table in `animation-craft.md`. Block the key poses first, check the
-  preview, then add overlap and polish.
-- **Run `benchmark`** on anything you animate. It reports anticipation,
-  strike, recovery, snap and exaggeration against pro ranges and says which
-  way to push. Then **render `preview` and look at it** (or a contact sheet) before
-  delivering. Check for foot sliding, popping at the loop seam, limbs
-  through the body, and poses that don't read.
-- **Learn from real animations:** `rbx_keyframes.py import pack.rbxm --rig rig.blend`
-  loads R15 KeyframeSequences onto the rig to study frame by frame or edit;
-  `analyze` measures a user's own packs. Purchased packs keep their licence:
-  never copy their data into deliverables or this skill.
-- Studio import, Luau playback, events and Animation Graphs are covered in `references/ingame-animation.md`.
+- `generate`: idle, walk, run, jumpstart, fall, land, attack, hit, cutscene jump,
+  timed to the medians of 636 pro Roblox animations. Strong first pass: offer
+  polish, show the preview. `polish`: `--overlap 1.5`, `--ease`, `--cycle`,
+  `--retime 0.8`, `--hitstop FRAME:LEN`.
+- `rbx_retarget.py`: auto-maps Mixamo / UE-style bones (`--list` to check,
+  `--map R15Bone=Src` to fix), aligns rest poses (T/A-pose fine), copies
+  rotations, scales hips; `--in-place` for loops. Mixamo files can't be
+  redistributed; Quaternius packs are CC0.
+- Body motion on **LowerTorso**; never key HumanoidRootPart.
+- Custom moves: `Keyer` in `rbx_animate.py` (`k.loc` studs, `k.rot` degrees),
+  block key poses, preview, then overlap/polish. Run `benchmark` and look at the
+  preview (foot sliding, loop pops, limbs through body).
+- Markers `Hit`, `SwingStart`, `SwingEnd` drive VFX, SFX and hitboxes.
+- Studio import, Luau playback, Animation Graphs: `references/ingame-animation.md`.
 
-## Cutscenes (in game)
+## Cutscenes and videos
 
 ```bash
 blender -b scene.blend -P rbx_cutscene.py -- --name Intro --out ./cutscenes --objects Door
-```
-Produces `Intro.rbxmx` (Insert from File in Studio) holding per-frame camera
-CFrames, FOV, object tracks and marker events, plus a `CutscenePlayer` module
-(letterbox, skip, HUD hide, camera restore). The Empty `CutsceneOrigin` makes
-it relative to a Part. See `references/cutscenes-and-cinematics.md`.
-
-## VFX flipbooks
-
-Free Roblox VFX Pack from ParticleFX Studio (<https://particlefx.studio/roblox/free-vfx-pack>):
-24 flipbook PNGs for a `ParticleEmitter`. Each PNG is a square grid of frames
-that **one particle** plays start to finish, so a whole explosion, slash or aura
-is a single particle. The PNGs are not in this repo (the licence forbids
-reuploading the pack); download it from the link above.
-
-**Set up one effect**
-1. Studio: View > Asset Manager > Import the PNG. When it has uploaded,
-   right-click it > Copy Asset ID.
-2. Insert a Part where the effect plays (Anchored on, CanCollide off,
-   Transparency 1). Add an Attachment, and inside it a ParticleEmitter named `Flipbook`.
-3. Set `Texture` to `rbxassetid://<your image id>` and apply the shared settings
-   below plus the effect's row from the table. Set both Lifetime values
-   (min and max) to the same number. Size is in studs.
-4. Add a Script to the Part, set its RunContext to Client, and paste
-   `scripts/PlayLoop.luau`. It plays one particle per cycle.
-
-**Shared ParticleEmitter settings (every effect)**
-`FlipbookMode OneShot`, `Rate 0`, `Speed 0`, `Rotation 0`, `RotSpeed 0`,
-`Size 6`, `LightInfluence 0`, `Orientation FacingCamera`, `LockedToPart true`,
-`FlipbookStartRandom false`, `FlipbookBlendFrames true`
-(**except Checkpoint Activated: `FlipbookBlendFrames false`**).
-
-**Play script** (`scripts/PlayLoop.luau`)
-```lua
--- A Script inside the part. In Properties, set its RunContext to Client.
-local emitter = script.Parent:WaitForChild("Attachment"):WaitForChild("Flipbook")
-local cycle = emitter.Lifetime.Max
-
--- A looping effect: one particle per cycle, each playing the whole flipbook.
-while true do
-	emitter:Clear()
-	emitter:Emit(1)
-	task.wait(cycle)
-end
-
--- A one-shot instead: call emitter:Clear() and emitter:Emit(1) once, when it should play.
-```
-
-**The 24 effects**
-
-| Effect | File | FlipbookLayout | Lifetime (s) | LightEmission |
-|---|---|---|---|---|
-| Anime Impact Frame | `anime-impact-frame-roblox-8x8.png` | Grid8x8 | 1 | 0 |
-| Counter Hit Flash | `counter-hit-flash-roblox-8x8.png` | Grid8x8 | 1 | 1 |
-| Ground Slam Crater | `ground-slam-crater-roblox-8x8.png` | Grid8x8 | 1.5 | 0 |
-| Katana Combo | `katana-combo-roblox-4x4.png` | Grid4x4 | 0.6 | 1 |
-| Blazing Combo | `blazing-combo-roblox-8x8.png` | Grid8x8 | 1 | 1 |
-| Frost Edge | `frost-edge-roblox-8x8.png` | Grid8x8 | 1.3 | 0 |
-| Lightning Charge Aura | `lightning-charge-aura-roblox-8x8.png` | Grid8x8 | 1.6 | 0 |
-| Energy Aura | `energy-aura-roblox-8x8.png` | Grid8x8 | 2 | 0 |
-| Regeneration | `regeneration-roblox-8x8.png` | Grid8x8 | 2.4 | 1 |
-| Rolling Fireball Explosion | `rolling-fireball-explosion-roblox-8x8.png` | Grid8x8 | 2.4 | 0 |
-| Plasma Detonation | `plasma-detonation-roblox-8x8.png` | Grid8x8 | 1.25 | 1 |
-| Comic Kaboom | `comic-kaboom-roblox-8x8.png` | Grid8x8 | 1.4 | 0 |
-| Rebirth Burst | `rebirth-burst-roblox-8x8.png` | Grid8x8 | 2 | 1 |
-| Pet Egg Hatch | `pet-egg-hatch-roblox-8x8.png` | Grid8x8 | 2.4 | 0 |
-| Gem Shower | `gem-shower-roblox-8x8.png` | Grid8x8 | 2 | 0 |
-| Tower Upgrade | `tower-upgrade-roblox-8x8.png` | Grid8x8 | 1.6 | 1 |
-| Enemy Defeat Coin Drop | `enemy-defeat-coin-drop-roblox-8x8.png` | Grid8x8 | 1.3 | 0 |
-| Frost Nova | `frost-nova-roblox-8x8.png` | Grid8x8 | 1.6 | 1 |
-| Win Pad | `win-pad-roblox-8x8.png` | Grid8x8 | 2 | 0 |
-| Checkpoint Activated | `checkpoint-activated-roblox-8x8.png` | Grid8x8 | 2 | 0 |
-| Speed Boost Pad | `speed-boost-pad-roblox-8x8.png` | Grid8x8 | 0.8 | 1 |
-| Achievement Unlocked | `achievement-unlocked-roblox-8x8.png` | Grid8x8 | 2.8 | 0 |
-| Quest Complete | `quest-complete-roblox-8x8.png` | Grid8x8 | 2.4 | 0 |
-| Cooldown Ready | `cooldown-ready-roblox-8x8.png` | Grid8x8 | 2.2 | 1 |
-
-More effects, recolouring and an AI effect builder: <https://particlefx.studio/roblox>,
-<https://particlefx.studio/studio>, <https://particlefx.studio/agent>. Every
-emitter property: <https://particlefx.studio/engines/roblox>.
-
-**Licence:** use the effects in any game, including games that earn Robux. Do
-not resell or reupload the pack itself as an effect pack.
-**Credit (Comic Kaboom):** sprites from *Free VFX Asset Pack* by CodeManu,
-CC BY 4.0 (<https://codemanu.itch.io/vfx-free-pack>,
-<https://creativecommons.org/licenses/by/4.0/>), cropped, repacked and
-rendered into flipbooks. Include this credit in any game that uses Comic Kaboom.
-
-## Cinematic videos / shows
-
-```bash
 blender -b ep.blend -P rbx_cinematic.py -- setup --preset shorts --subject Hero --shake 0.3
 blender -b ep.blend -P rbx_cinematic.py -- shot --type close --subject Hero --start 1 --end 48
 blender -b ep.blend -P rbx_cinematic.py -- render --out ep.mp4 --audio voice.wav
 ```
-`setup`: format preset, AgX colour, motion blur, 3-point light rig, sky, DOF,
-handheld shake. `shot`: wide / medium / close / extreme-close / over-shoulder
-/ low-hero / orbit / dolly-in, bound to markers so cuts happen automatically.
-Follow the shot language and production order in the references.
+Cutscene: `.rbxmx` with camera CFrames, FOV, object tracks, marker events and a
+`CutscenePlayer` module (Empty `CutsceneOrigin` = relative to a Part).
 
 ---
 
-# Assets
-
-Turns heavy or ugly 3D models (AI-generated, sculpts, marketplace downloads)
-into clean, smooth, low-triangle MeshParts that look detailed in Roblox.
+# Assets (models)
 
 ## The three rules
+1. **Smooth shading, not flat.** Shade Auto Smooth by angle (~30-40 deg).
+2. **Primitives are blockout only.** Two-stage prompt: *Stage 1* "Block out a
+   [thing] with simple primitives for proportions and silhouette; this is a
+   mock." *Stage 2* "Using the blockout for proportions, build the final model
+   as one continuous sculpted mesh, no raw primitives, with bevels, organic
+   curvature and surface detail. Ignore triangle count." `--audit` flags
+   primitive-looking parts.
+3. **Limit triangles at the END, by baking.** High detail first, then decimate
+   and bake normal (+colour) maps onto the low mesh.
 
-These are the most common reasons AI-made models look bad or lag a game.
-Check every asset against them.
-
-### 1. Smooth shading, not flat shading
-Flat shading shows every triangle as a facet, which is the "AI model" look.
-Smooth shading by angle keeps hard edges hard (above ~30-40 deg) and blends
-everything else.
-- Blender: right-click the object, then **Shade Auto Smooth** (4.1+) or **Shade Smooth**
-- The script does this at mesh level, so it survives FBX/GLB export.
-
-### 2. Primitives are for blockout only
-AI tools that build models in Blender (via scripts or MCP) default to
-cubes, spheres and cylinders because they are cheap and easy. The result looks
-like a toy. Primitives are fine as a **blockout / mock**, never as the final design.
-
-When generating with AI, use this two-stage prompt pattern:
-
-> **Stage 1 - blockout:** "Block out a [thing] using simple primitives only, to
-> get proportions and silhouette right. This is a mock, not the final model."
->
-> **Stage 2 - final:** "Using the blockout as a reference for proportions,
-> build the final model as one continuous, sculpted/modelled mesh. Do NOT
-> leave any raw primitives in the final design. Add bevels, organic
-> curvature and surface detail. Ignore triangle count - it gets reduced later."
-
-The script's `--audit` flags parts that look like raw primitives.
-
-### 3. Limit triangles at the END, by baking
-Never model low-poly from the start. Make the **high-detail version first**,
-then reduce triangles and **bake** the detail into a normal map on the low-poly
-copy. The low mesh keeps the silhouette and the normal map fakes the surface
-detail, so it looks high quality at a fraction of the triangles.
-
-Roblox limits a single MeshPart to **20,000 triangles**. Bigger models must be
-split into chunks, each under 20k, imported together as one Model. But a
-single prop should be far below that. Use these budgets:
+Roblox limit: 20,000 triangles per MeshPart (bigger models split into chunks).
 
 | Asset | Triangle budget |
 |---|---|
-| Small prop (cup, coin, rock) | 200 - 1,500 |
-| Medium prop (chair, crate, weapon) | 1,500 - 5,000 |
-| Character / creature / pet | 4,000 - 10,000 |
+| Small prop | 200 - 1,500 |
+| Medium prop | 1,500 - 5,000 |
+| Character / pet | 4,000 - 10,000 |
 | Hero / boss / vehicle | 8,000 - 20,000 |
-| Building / environment piece | split into chunks; 20k each max |
-
-Every MeshPart also costs a draw call and memory. Fewer, lighter meshes = a
-game that runs on phones.
-
-## The script
-
-`scripts/roblox_optimize.py` runs the whole pipeline headless:
-
-import -> audit -> clean (apply transforms, weld, drop loose geo, fix normals)
--> keep high-poly copy -> decimate to budget -> triangulate -> smooth by angle
--> fresh UV unwrap -> bake normal (+ colour) high->low -> split over the limit
--> export one file with all chunks + PNG maps + `report.json`
-
-Needs Blender 4.2 LTS or newer (tested on 5.3). Run it from a terminal:
+| Building piece | split into 20k chunks |
 
 ```bash
-# Audit only - changes nothing, lists the problems
 blender -b -P roblox_optimize.py -- --input model.glb --audit
-
-# Typical creature / prop
 blender -b -P roblox_optimize.py -- --input model.glb --tri-budget 6000 --preview
-
-# Big environment piece, no baking, auto-split into <20k chunks
 blender -b -P roblox_optimize.py -- --input building.fbx --tri-budget 60000 --bake none
 ```
+Flags: `--out`, `--audit`, `--tri-budget` (8000), `--max-tris-per-mesh` (20000),
+`--join`, `--smooth-angle` (35), `--bake auto|normal|full|none`,
+`--texture-size` (1024), `--cage`, `--origin bottom|keep`, `--format fbx|glb|obj`,
+`--preview`, `--save-blend`. Output: model.fbx, model_normal.png (OpenGL +Y),
+model_color.png, model_preview.png, report.json.
 
-On Windows, use the full path to blender.exe, e.g.
-`"C:\Program Files\Blender Foundation\Blender 4.2\blender.exe" -b -P ...`.
-If the `bpy` Python module is installed, `python roblox_optimize.py --input ...` also works.
+Workflow: audit and explain plainly; if built from primitives suggest the
+two-stage prompt; pick a budget; run with `--preview` and look (black patches
+-> double `--cage`; broken silhouette -> raise budget; odd seams -> raise
+`--smooth-angle`); report tris before/after, chunks, size in studs. Then apply
+the quality checklist in `modelling-quality.md` (bevels, AO, gradients, PBR).
 
-### Options
+Studio: Import 3D > .fbx; check scale and < 20k per chunk; RenderFidelity
+Automatic; CollisionFidelity Box/Hull for props; SurfaceAppearance with
+ColorMap/NormalMap (+Roughness/Metalness/Emissive; up to 4096 px, size by
+object), or with no colour map use `report.json` `flat_color`; import repeated
+props once and copy.
 
-| Flag | Default | What it does |
-|---|---|---|
-| `--input` | required | .glb .gltf .fbx .obj .stl .ply .blend |
-| `--out` | `<input>_roblox/` | output folder |
-| `--audit` | off | report only |
-| `--tri-budget` | 8000 | total triangles for the whole asset (split across parts by size) |
-| `--max-tris-per-mesh` | 20000 | chunk anything above this (capped at Roblox's limit) |
-| `--join` | off | merge all parts into one mesh first (one MeshPart, one texture) |
-| `--smooth-angle` | 35 | edges sharper than this stay hard |
-| `--bake` | auto | `auto` = normal map, plus colour map only if the source has textures, vertex colours, procedural colour or multiple materials; `normal`; `full`; `none` |
-| `--texture-size` | 1024 | 256-4096. Use 512 for small props, 1024 standard, 2048 for heroes |
-| `--cage` | 1.5% of size | bake ray offset. Raise it if the normal map has black or garbage patches |
-| `--origin` | bottom | pivot at bottom-centre (props sit on the ground) or `keep` |
-| `--format` | fbx | fbx / glb / obj |
-| `--preview` | off | renders `<name>_preview.png` of the final result for QA |
-| `--save-blend` | off | saves the working .blend for manual tweaks |
-
-### Output
-```
-model_roblox/
-  model.fbx            # all meshes/chunks, triangulated, smooth, BakeUV
-  model_normal.png     # tangent-space, OpenGL (+Y) - what Roblox expects
-  model_color.png      # only when colour needed baking
-  model_preview.png    # with --preview
-  report.json          # tris in/out, chunks, size in metres + approx studs, audit before/after
-```
-
-## Agent workflow
-
-1. **Audit first**: run `--audit` and tell the user what's wrong in plain words
-   (flat shaded, primitives, over limit, no UVs).
-2. If the model is **built from primitives**, say so. Optimizing won't fix the
-   design, so suggest regenerating with the two-stage prompt above.
-3. Pick `--tri-budget` from the table, based on what the asset is and how
-   many will be on screen. Ask if it's unclear.
-4. Run the pipeline with `--preview`, then **look at the preview** and at the
-   normal map PNG before reporting. Check for:
-   - garbage or black patches in the normal map, then rerun with a larger `--cage` (x2)
-   - a broken silhouette (spiky or collapsed), meaning the budget is too low, so raise it
-   - hard seams in odd places, then raise `--smooth-angle`
-5. Report from `report.json`: tris before/after, chunk count, size in studs.
-6. Give the Studio import steps below.
-
-## Importing into Roblox Studio
-
-1. **Avatar tab** or **Home tab**, then **Import 3D**, then pick the `.fbx`.
-2. In the importer: check that the scale looks right (use **Scale Unit**
-   if it's tiny or huge), and that each chunk shows under 20k triangles.
-   Chunks import as one Model with their positions intact.
-3. Import. For each MeshPart, set **RenderFidelity = Automatic** (lets LOD
-   kick in) and **CollisionFidelity = Box or Hull** for props (PreciseConvexDecomposition
-   is expensive; only use it when the shape really matters).
-4. Textures: add a **SurfaceAppearance** inside each MeshPart and set
-   **ColorMap** = `*_color.png` and **NormalMap** = `*_normal.png` (upload them
-   via the Asset Manager or the importer). If there's no colour map, set the
-   MeshPart's **Color** to the value in `report.json -> flat_color`.
-5. For repeated props (trees, rocks, crates), import **once**, then copy the
-   MeshPart. Roblox reuses the same mesh asset, which is much cheaper than many unique ones.
-
-## Troubleshooting
-
-- **Normal map looks noisy or inverted.** Roblox uses OpenGL (+Y) tangent space,
-  the same as Blender's default. Don't flip the green channel.
-- **Black areas in the colour map.** That's unused UV space; harmless.
-- **The model went faceted again in Studio.** The FBX was re-exported from somewhere
-  without smoothing. Re-run the script, and don't edit it in other tools after.
-- **Decimate destroyed thin parts (fingers, ears, horns).** Raise `--tri-budget`, or
-  split those parts into their own objects (their budget is allocated by size).
-- **Rigged or animated characters.** `roblox_optimize.py` is for static meshes
-  and drops armatures. Optimize the mesh first, then rig and animate it
-  with `rbx_animate.py` (see the Animation section).
+Troubleshooting: normal map noisy -> Roblox uses OpenGL +Y, don't flip green;
+black areas in colour map = unused UV space; faceted again -> re-run the
+script, don't re-export elsewhere; thin parts destroyed -> raise budget or
+split; rigged characters -> optimise mesh first, then rig with `rbx_animate.py`.

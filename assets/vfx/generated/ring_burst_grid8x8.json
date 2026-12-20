@@ -1,0 +1,16 @@
+{
+  "desc": "Thin double ring with debris dots (level up, pickup)",
+  "mode": "OneShot",
+  "lifetime": 0.6,
+  "size": 10,
+  "light_emission": 1,
+  "color": "#ffe066",
+  "orientation": "FacingCamera",
+  "count": 1,
+  "colored_default": false,
+  "effect": "ring_burst",
+  "file": "ring_burst_grid8x8.png",
+  "layout": "Grid8x8",
+  "grid": 8,
+  "frames": 64
+}

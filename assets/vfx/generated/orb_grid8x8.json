@@ -1,0 +1,17 @@
+{
+  "desc": "Looping energy orb / projectile core",
+  "mode": "Loop",
+  "lifetime": 1.0,
+  "size": 4,
+  "light_emission": 1,
+  "color": "#7fd0ff",
+  "orientation": "FacingCamera",
+  "count": 1,
+  "framerate": 30,
+  "colored_default": false,
+  "effect": "orb",
+  "file": "orb_grid8x8.png",
+  "layout": "Grid8x8",
+  "grid": 8,
+  "frames": 64
+}

@@ -1,0 +1,16 @@
+{
+  "desc": "Radial spark burst for hits and metal clashes",
+  "mode": "OneShot",
+  "lifetime": 0.35,
+  "size": 6,
+  "light_emission": 1,
+  "color": "#ffd27a",
+  "orientation": "FacingCamera",
+  "count": 1,
+  "colored_default": false,
+  "effect": "sparks",
+  "file": "sparks_grid8x8.png",
+  "layout": "Grid8x8",
+  "grid": 8,
+  "frames": 64
+}

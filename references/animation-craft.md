@@ -94,6 +94,8 @@ any clip against these ranges (data in `pro-benchmarks.json`).
 - In game, pair with: `KeyframeMarker` "Hit" for the damage frame, a 2-4 frame
   hit-stop (freeze both characters' AnimationTracks with `AdjustSpeed(0)`),
   camera shake, a particle burst and a sound. The animation alone is only half.
+  `luau/VFXKit.luau` (`VFXKit.hit`) does the hit-stop, flash, shake and VFX in
+  one call; `references/vfx.md` section 5 and `references/sfx.md` have the rest.
 - Recovery is where combos chain. Mark a "ComboWindow" event there.
 
 ## Walk/run polish checklist

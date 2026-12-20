@@ -1,0 +1,16 @@
+{
+  "desc": "Fireball that burns out into smoke",
+  "mode": "OneShot",
+  "lifetime": 1.0,
+  "size": 14,
+  "light_emission": 0,
+  "color": "#ffffff",
+  "orientation": "FacingCamera",
+  "count": 1,
+  "colored_default": true,
+  "effect": "explosion",
+  "file": "explosion_grid8x8.png",
+  "layout": "Grid8x8",
+  "grid": 8,
+  "frames": 64
+}
