@@ -1,0 +1,11 @@
+{
+  "file": "shard.png",
+  "texture": "shard",
+  "layout": "None",
+  "grid": 1,
+  "frames": 1,
+  "size": [
+    256,
+    256
+  ]
+}

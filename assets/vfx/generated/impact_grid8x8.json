@@ -1,0 +1,16 @@
+{
+  "desc": "Anime-style star impact flash with rays",
+  "mode": "OneShot",
+  "lifetime": 0.2,
+  "size": 8,
+  "light_emission": 1,
+  "color": "#ffffff",
+  "orientation": "FacingCamera",
+  "count": 1,
+  "colored_default": false,
+  "effect": "impact",
+  "file": "impact_grid8x8.png",
+  "layout": "Grid8x8",
+  "grid": 8,
+  "frames": 64
+}

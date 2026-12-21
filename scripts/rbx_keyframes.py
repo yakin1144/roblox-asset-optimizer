@@ -7,6 +7,13 @@ or retarget.
   python rbx_keyframes.py list    pack.rbxm
   python rbx_keyframes.py analyze pack.rbxm [more files/folders...] --json stats.json
   blender -b -P rbx_keyframes.py -- import pack.rbxm --rig rig.blend --out ref.blend [--only "Run,Idle"]
+  blender -b -P rbx_keyframes.py -- import Evolve.rbxm Roar.rbxm --rig Dragon.fbx --out dragon.blend \
+      --check "Roar=Roar"        # creature / custom rigs: any armature whose bone names match
+
+Custom rigs (dragons, pets, skinned MeshParts): a Pose's CFrame is the bone's
+local delta (Bone.Transform), which is the same space as Blender's pose-bone
+matrix_basis, so it imports 1:1 by bone name. --check compares an imported
+clip with a clip already baked into the rig file and prints the angle error.
 
 Only reads files you give it. Animation packs keep their own licence: import
 them to learn from or edit for your own game; publish under the account that
@@ -467,11 +474,121 @@ def summarize(rows):
 # Blender import onto the rbx_animate.py R15 rig
 # --------------------------------------------------------------------------- #
 
-def blender_import(seqs, rig_blend, out, fps=30):
+def open_rig(path):
+    """Open a .blend, or import an .fbx/.glb/.gltf into an empty scene."""
+    import bpy
+    path = os.path.abspath(path)
+    ext = os.path.splitext(path)[1].lower()
+    if ext == ".blend":
+        bpy.ops.wm.open_mainfile(filepath=path)
+    else:
+        bpy.ops.wm.read_factory_settings(use_empty=True)
+        if ext == ".fbx":
+            bpy.ops.import_scene.fbx(filepath=path, automatic_bone_orientation=False)
+        elif ext in (".glb", ".gltf"):
+            bpy.ops.import_scene.gltf(filepath=path)
+        else:
+            raise SystemExit(f"unsupported rig file: {path}")
+    arms = [o for o in bpy.data.objects if o.type == "ARMATURE"]
+    if not arms:
+        raise SystemExit(f"no armature in {path}")
+    return max(arms, key=lambda o: len(o.data.bones))
+
+
+def import_custom(rig, s, fps, loc_scale=1.0):
+    """Custom rig: Pose CFrame = bone-local delta = Blender matrix_basis."""
     import bpy
     from mathutils import Matrix, Vector
-    bpy.ops.wm.open_mainfile(filepath=os.path.abspath(rig_blend))
-    rig = next(o for o in bpy.data.objects if o.type == "ARMATURE")
+    act = bpy.data.actions.new(s["name"][:60])
+    act.use_fake_user = True
+    act["rbx_cyclic"] = s["loop"]
+    act["rbx_priority"] = s["priority"]
+    if rig.animation_data is None:
+        rig.animation_data_create()
+    rig.animation_data.action = act
+    missing = set()
+    for pb in rig.pose.bones:
+        pb.rotation_mode = "QUATERNION"
+    for kf in s["keyframes"]:
+        frame = kf["t"] * fps
+        for name, p in kf["poses"].items():
+            pb = rig.pose.bones.get(name)
+            if pb is None:
+                if name not in ("RootPart", "HumanoidRootPart"):
+                    missing.add(name)
+                continue
+            cf = p["cf"]
+            pb.rotation_quaternion = Matrix((cf[3:6], cf[6:9], cf[9:12])).to_quaternion()
+            pb.location = Vector(cf[0:3]) * loc_scale
+            pb.keyframe_insert("rotation_quaternion", frame=frame, group=name)
+            pb.keyframe_insert("location", frame=frame, group=name)
+        for m in kf["markers"]:
+            bpy.context.scene.timeline_markers.new(f"{s['name']}:{m['name']}", frame=int(round(frame)))
+    if missing:
+        print(f"[rbx-kf] '{s['name']}': {len(missing)} pose(s) have no bone of that name: "
+              f"{', '.join(sorted(missing)[:8])}")
+    return act
+
+
+def check_against(rig, act, ref, fps, ref_fps):
+    """Angle error (deg) between an imported action and a reference action."""
+    import bpy
+    import math as _m
+    sc = bpy.context.scene
+    errs = []
+    n = int(act.frame_range[1])
+    for f in range(0, n + 1, max(1, n // 24)):
+        t = f / fps
+        rig.animation_data.action = act
+        sc.frame_set(f)
+        a = {pb.name: pb.matrix_basis.to_quaternion() for pb in rig.pose.bones}
+        rig.animation_data.action = ref
+        rf = ref.frame_range[0] + t * ref_fps
+        sc.frame_set(int(rf), subframe=rf - int(rf))
+        for pb in rig.pose.bones:
+            errs.append(_m.degrees(a[pb.name].rotation_difference(pb.matrix_basis.to_quaternion()).angle))
+    rig.animation_data.action = act
+    errs.sort()
+    return {"bones": len(rig.pose.bones), "samples": len(errs),
+            "mean_deg": round(sum(errs) / len(errs), 3), "p95_deg": round(errs[int(0.95 * (len(errs) - 1))], 3),
+            "max_deg": round(errs[-1], 3)}
+
+
+def blender_import(seqs, rig_blend, out, fps=30, loc_scale=1.0, checks=None):
+    import bpy
+    from mathutils import Matrix, Vector
+    rig = open_rig(rig_blend)
+    custom = [s for s in seqs if s["rig"] == "Custom"]
+    if custom:
+        from rbx_animate import action_fcurves  # same folder
+        ref_fps = bpy.context.scene.render.fps / bpy.context.scene.render.fps_base
+        bpy.context.scene.render.fps = fps
+        bpy.context.scene.render.fps_base = 1.0
+        for s in custom:
+            act = import_custom(rig, s, fps, loc_scale)
+            for fc in action_fcurves(act):
+                if s["loop"] and not any(m.type == "CYCLES" for m in fc.modifiers):
+                    fc.modifiers.new("CYCLES")
+            n = max(1, round(s["length"] * fps))
+            act.frame_range = (0, n)
+            act["rbx_frames"] = n
+            print(f"[rbx-kf] imported custom-rig clip '{act.name}' ({s['length']:.2f}s, "
+                  f"{len(s['keyframes'])} keys{', loop' if s['loop'] else ''})")
+        for pair in (checks or []):
+            mine, _, theirs = pair.partition("=")
+            act = next((x for x in bpy.data.actions if x.name.lower().endswith(mine.lower())
+                        and x.get("rbx_frames")), None)
+            ref = next((x for x in bpy.data.actions if x.name.lower().endswith(theirs.lower())
+                        and not x.get("rbx_frames")), None)
+            if act and ref:
+                rep = check_against(rig, act, ref, fps, ref_fps)
+                print(f"[rbx-kf] check {act.name} vs {ref.name}: {rep}")
+            else:
+                print(f"[rbx-kf] check '{pair}': clip or reference action not found")
+        if all(s["rig"] == "Custom" for s in seqs):
+            bpy.ops.wm.save_as_mainfile(filepath=os.path.abspath(out))
+            print(f"[rbx-kf] saved {out}")
+            return [s["name"] for s in custom]
     stud = rig.get("stud", 0.28)
     rig["ik_legs"] = 0.0          # imported data is FK
     rig["ik_arms"] = 0.0
@@ -561,6 +678,10 @@ def main():
     im.add_argument("--out", required=True)
     im.add_argument("--only", default=None, help="comma list of animation names (substring match)")
     im.add_argument("--fps", type=int, default=30)
+    im.add_argument("--loc-scale", type=float, default=1.0,
+                    help="custom rigs: Blender units per stud for bone offsets (1 if the rig was imported 1:1)")
+    im.add_argument("--check", action="append", default=[],
+                    help="custom rigs: CLIP=BAKED_ACTION, print the angle error against an action in the rig file")
     a = p.parse_args(argv)
 
     seqs = load_all(a.paths)
@@ -587,7 +708,7 @@ def main():
         if a.only:
             keys = [k.strip().lower() for k in a.only.split(",")]
             seqs = [s for s in seqs if any(k in s["name"].lower() for k in keys)]
-        blender_import(seqs, a.rig, a.out, a.fps)
+        blender_import(seqs, a.rig, a.out, a.fps, a.loc_scale, a.check)
 
 
 if __name__ == "__main__":

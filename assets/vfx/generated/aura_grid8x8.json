@@ -1,0 +1,17 @@
+{
+  "desc": "Looping rising energy wisps for power-up auras, buffs and charging (emit a few around the body)",
+  "mode": "Loop",
+  "lifetime": 0.9,
+  "size": 7,
+  "light_emission": 1,
+  "color": "#62d8ff",
+  "orientation": "FacingCameraWorldUp",
+  "count": 1,
+  "framerate": 24,
+  "colored_default": false,
+  "effect": "aura",
+  "file": "aura_grid8x8.png",
+  "layout": "Grid8x8",
+  "grid": 8,
+  "frames": 64
+}

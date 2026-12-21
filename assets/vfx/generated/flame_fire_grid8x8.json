@@ -1,0 +1,17 @@
+{
+  "desc": "Looping flame tongue (torches, auras, burning)",
+  "mode": "Loop",
+  "lifetime": 0.8,
+  "size": 5,
+  "light_emission": 1,
+  "color": "#ff9a3c",
+  "orientation": "FacingCameraWorldUp",
+  "count": 1,
+  "framerate": 24,
+  "colored_default": false,
+  "effect": "flame",
+  "file": "flame_fire_grid8x8.png",
+  "layout": "Grid8x8",
+  "grid": 8,
+  "frames": 64
+}

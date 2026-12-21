@@ -1,0 +1,16 @@
+{
+  "desc": "Expanding ring for landings, slams, explosions",
+  "mode": "OneShot",
+  "lifetime": 0.45,
+  "size": 12,
+  "light_emission": 1,
+  "color": "#bfe8ff",
+  "orientation": "FacingCamera",
+  "count": 1,
+  "colored_default": false,
+  "effect": "shockwave",
+  "file": "shockwave_grid8x8.png",
+  "layout": "Grid8x8",
+  "grid": 8,
+  "frames": 64
+}

@@ -25,6 +25,10 @@ Any rig works if its deform bones use the R15 names above. Popular free
 options: the R15 FK/IK rig for Blender 4.0+, Dogu15 (mesh-deform R15), and
 R6 IK+FK rigs. Run `rbx_animate.py validate --blend yourfile.blend` first.
 
+Animations made for other skeletons (Mixamo, Unreal-mannequin style CC0 packs)
+don't need a new rig: `rbx_retarget.py --rig rig.blend --source clip.fbx`
+moves them onto this R15 rig (see `references/movement.md`).
+
 ## Blender FBX export settings (what the `export` command uses)
 
 | Setting | Value |

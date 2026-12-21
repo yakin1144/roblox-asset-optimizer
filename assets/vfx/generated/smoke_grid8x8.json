@@ -1,0 +1,16 @@
+{
+  "desc": "Dissolving smoke puff (dust, landing, aftermath)",
+  "mode": "OneShot",
+  "lifetime": 1.2,
+  "size": 7,
+  "light_emission": 0,
+  "color": "#8a8a8a",
+  "orientation": "FacingCamera",
+  "count": 4,
+  "colored_default": false,
+  "effect": "smoke",
+  "file": "smoke_grid8x8.png",
+  "layout": "Grid8x8",
+  "grid": 8,
+  "frames": 64
+}

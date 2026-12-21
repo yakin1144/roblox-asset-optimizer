@@ -1,0 +1,16 @@
+{
+  "desc": "Ground cracks that split out from an impact, glow and fade (slams, landings, power-ups); lay flat",
+  "mode": "OneShot",
+  "lifetime": 3.0,
+  "size": 20,
+  "light_emission": 1,
+  "color": "#7fe6ff",
+  "orientation": "VelocityPerpendicular",
+  "count": 1,
+  "colored_default": false,
+  "effect": "cracks",
+  "file": "cracks_grid8x8.png",
+  "layout": "Grid8x8",
+  "grid": 8,
+  "frames": 64
+}

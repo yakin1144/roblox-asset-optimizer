@@ -1,0 +1,67 @@
+{
+ "comment": "Lava Dragon fireball: frames at 30 fps. mouth_release = Mouth socket at the release frame (Roblox studs), probed from the sequenced rig.",
+ "fps": 30,
+ "end": 158,
+ "clips": "AscendedIdle:0-30,BreathCharge@0.5~6,BreathRelease:0-36~3,AscendedIdle:30-90~8",
+ "charge": 31,
+ "release": 73,
+ "impact": 83,
+ "recover": 98,
+ "pillar": [
+  0,
+  0,
+  -12.4
+ ],
+ "pillar_radius": 1.1,
+ "pillar_height": 4.2,
+ "mouth_release": [
+  0,
+  1.99,
+  -1.99
+ ],
+ "palette": {
+  "core": "#fff3d0",
+  "yellow": "#ffd36b",
+  "orange": "#ff8a2a",
+  "red": "#ff3b10",
+  "deep": "#8a1a05",
+  "smoke": "#3a2e2a"
+ },
+ "glow": {
+  "idle": 1.0,
+  "charge": 2.6,
+  "release": 4.0,
+  "after": 1.6
+ },
+ "kicks_comment": "additive recoil after the launch (rbx_creature.py sequence --kicks): the release clip is a held pose, so the head and neck snap up and back from frame 74, peak on 76 and settle by 88; the mouth on 74 (where the ball leaves) is unchanged",
+ "kicks": [
+  {
+   "frame": 76,
+   "attack": 2,
+   "settle": 12,
+   "overshoot": 0.3,
+   "bones": {
+    "Chest": [
+     5,
+     0,
+     0
+    ],
+    "Neck1": [
+     10,
+     0,
+     0
+    ],
+    "Neck2": [
+     12,
+     0,
+     0
+    ],
+    "Head": [
+     16,
+     0,
+     0
+    ]
+   }
+  }
+ ]
+}

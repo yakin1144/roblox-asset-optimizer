@@ -10,11 +10,19 @@ Subcommands
   shot    add a named camera shot (wide / medium / close / over-shoulder /
           low-hero / orbit / dolly-in) aimed at a subject, bound to a
           frame range with a timeline marker, so cuts happen automatically
-  render  render the frame range to an MP4 (H.264, yuv420p, optional audio)
+  render  render the frame range to an MP4 (H.264, yuv420p, optional audio),
+          optional anime impact frames, vignette, GIF copy and kept PNG frames.
+          Uses a GPU when there is one. With --frames-dir a stopped render
+          resumes where it left off (delete frames to redo just those).
+
+VFX for the video: bake them with rbx_fx3d.py (same settings as your Roblox
+ParticleEmitters) before rendering. Use --look night and --bloom so glows pop.
 
   blender -b ep1.blend -P rbx_cinematic.py -- setup --preset shorts --subject R15_Body --shake 0.4
   blender -b ep1.blend -P rbx_cinematic.py -- shot --type close --subject R15_Body --start 1 --end 48
   blender -b ep1.blend -P rbx_cinematic.py -- render --out ep1.mp4 --audio voice.wav
+  blender -b fx.blend -P rbx_cinematic.py -- setup --look night --bloom 0.8 --focus HeroFocus
+  blender -b fx.blend -P rbx_cinematic.py -- render --out show.mp4 --impact-frames 80,131 --gif show.gif
 """
 
 import argparse
@@ -113,6 +121,49 @@ def roblox_plastic(obj):
                 break
 
 
+def add_bloom(scene, strength, threshold=1.0, size=0.6):
+    """Compositor bloom (Glare node) on the CPU so it also works headless."""
+    if hasattr(scene.render, "compositor_device"):
+        scene.render.compositor_device = "CPU"
+    scene.render.use_compositing = True
+    if hasattr(scene, "compositing_node_group"):          # Blender 5.x
+        ng = scene.compositing_node_group
+        if ng is None:
+            ng = bpy.data.node_groups.new("Compositor", "CompositorNodeTree")
+            scene.compositing_node_group = ng
+        ng.nodes.clear()
+        if not any(i.item_type == "SOCKET" and i.in_out == "OUTPUT" for i in ng.interface.items_tree):
+            ng.interface.new_socket("Image", in_out="OUTPUT", socket_type="NodeSocketColor")
+        rl = ng.nodes.new("CompositorNodeRLayers")
+        gl = ng.nodes.new("CompositorNodeGlare")
+        out = ng.nodes.new("NodeGroupOutput")
+        gl.inputs["Type"].default_value = "Bloom"
+        gl.inputs["Threshold"].default_value = threshold
+        gl.inputs["Strength"].default_value = strength
+        gl.inputs["Size"].default_value = size
+        ng.links.new(rl.outputs["Image"], gl.inputs["Image"])
+        ng.links.new(gl.outputs[0], out.inputs[0])
+    else:                                                # Blender 4.x
+        scene.use_nodes = True
+        nt = scene.node_tree
+        nt.nodes.clear()
+        rl = nt.nodes.new("CompositorNodeRLayers")
+        gl = nt.nodes.new("CompositorNodeGlare")
+        comp = nt.nodes.new("CompositorNodeComposite")
+        for t in ("BLOOM", "FOG_GLOW"):
+            try:
+                gl.glare_type = t
+                break
+            except TypeError:
+                continue
+        gl.threshold = threshold
+        gl.mix = min(max(strength - 1.0, -1.0), 1.0)
+        gl.size = 8
+        nt.links.new(rl.outputs["Image"], gl.inputs["Image"])
+        nt.links.new(gl.outputs[0], comp.inputs["Image"])
+    log(f"bloom {strength}")
+
+
 def setup(a):
     scene = bpy.context.scene
     w, h = PRESETS[a.preset]
@@ -129,11 +180,13 @@ def setup(a):
         vs.look = "AgX - Punchy"
     except TypeError:
         vs.view_transform = "Filmic"
-    vs.exposure = 0.0
+    vs.exposure = a.exposure
 
     # motion blur at a 180-degree shutter: the single biggest "cinematic" tell
     scene.render.use_motion_blur = True
     scene.render.motion_blur_shutter = 0.5
+    if hasattr(scene.render, "motion_blur_position"):
+        scene.render.motion_blur_position = "START"   # no smear across camera cuts
 
     if eng == "CYCLES":
         scene.cycles.samples = a.samples
@@ -151,18 +204,28 @@ def setup(a):
     height = max(hi.z - lo.z, 0.1)
     focus = Vector((centre.x, centre.y, lo.z + height * 0.8))
 
-    # 3-point lighting: warm key 45deg, cool soft fill, strong rim from behind
+    # 3-point lighting: warm key 45deg, cool soft fill, strong rim from behind.
+    # night: dim cool key, almost no fill, strong blue rim: VFX glow carries the shot
     d = height * 2.2
-    add_area("Key", centre + Vector((-d * 0.8, -d, height * 1.4)), focus, 420 * height ** 2, height * 1.2, (1.0, 0.93, 0.85))
-    add_area("Fill", centre + Vector((d, -d * 0.6, height * 0.6)), focus, 110 * height ** 2, height * 2.0, (0.8, 0.88, 1.0))
-    add_area("Rim", centre + Vector((d * 0.3, d * 1.1, height * 1.6)), focus, 650 * height ** 2, height * 0.8, (0.85, 0.92, 1.0))
-
-    if scene.world is None:
-        scene.world = bpy.data.worlds.new("World")
-    scene.world.use_nodes = True
-    bg = next(n for n in scene.world.node_tree.nodes if n.type == "BACKGROUND")
-    bg.inputs["Color"].default_value = (0.42, 0.6, 0.9, 1)   # Roblox-ish sky blue
-    bg.inputs["Strength"].default_value = a.sky
+    if a.look != "keep":
+        night = a.look == "night"
+        add_area("Key", centre + Vector((-d * 0.8, -d, height * 1.4)), focus,
+                 (60 if night else 420) * height ** 2, height * 1.2,
+                 (0.62, 0.72, 1.0) if night else (1.0, 0.93, 0.85))
+        add_area("Fill", centre + Vector((d, -d * 0.6, height * 0.6)), focus,
+                 (18 if night else 110) * height ** 2, height * 2.0, (0.8, 0.88, 1.0))
+        add_area("Rim", centre + Vector((d * 0.3, d * 1.1, height * 1.6)), focus,
+                 (900 if night else 650) * height ** 2, height * 0.8,
+                 (0.55, 0.68, 1.0) if night else (0.85, 0.92, 1.0))
+        if scene.world is None:
+            scene.world = bpy.data.worlds.new("World")
+        scene.world.use_nodes = True
+        bg = next((n for n in scene.world.node_tree.nodes if n.type == "BACKGROUND"), None)
+        if bg is not None:
+            bg.inputs["Color"].default_value = (0.012, 0.016, 0.04, 1) if night else (0.42, 0.6, 0.9, 1)
+            bg.inputs["Strength"].default_value = a.sky
+    if a.bloom > 0:
+        add_bloom(scene, a.bloom, a.bloom_threshold)
 
     if not a.keep_materials:
         roblox_plastic(subj)
@@ -173,11 +236,12 @@ def setup(a):
         scene.collection.objects.link(cam)
         scene.camera = cam
         shot_params(cam, "medium", centre, lo, height)
-    cam.data.dof.use_dof = a.dof > 0
-    if a.dof > 0:
-        cam.data.dof.focus_object = subj
-        cam.data.dof.aperture_fstop = a.dof
-    cam.data.sensor_width = 36
+    if not a.keep_camera:
+        cam.data.dof.use_dof = a.dof > 0
+        if a.dof > 0:
+            cam.data.dof.focus_object = bpy.data.objects[a.focus] if a.focus else subj
+            cam.data.dof.aperture_fstop = a.dof
+        cam.data.sensor_width = 36
     if a.shake > 0:
         shake(cam, a.shake)
     log(f"lit '{subj.name}' (height {height:.2f}), camera '{cam.name}'")
@@ -278,6 +342,41 @@ def shot(a):
     log(f"shot '{name}' ({a.type}) frames {a.start}-{a.end}")
 
 
+def use_gpu(scene, want="auto"):
+    """Cycles on the GPU when there is one (OptiX/CUDA/HIP/Metal/oneAPI), else CPU."""
+    if scene.render.engine != "CYCLES" or want == "cpu":
+        return False
+    try:
+        prefs = bpy.context.preferences.addons["cycles"].preferences
+    except KeyError:
+        return False
+    for kind in ("OPTIX", "CUDA", "HIP", "METAL", "ONEAPI"):
+        try:
+            prefs.compute_device_type = kind
+        except TypeError:
+            continue
+        (getattr(prefs, "refresh_devices", None) or prefs.get_devices)()
+        devs = [d for d in prefs.devices if d.type == kind]
+        if devs:
+            for d in prefs.devices:
+                d.use = d.type == kind
+            scene.cycles.device = "GPU"
+            log(f"GPU render: {kind} ({', '.join(d.name for d in devs)})")
+            return True
+    log("no GPU found: rendering on the CPU" + (" (asked for --device gpu)" if want == "gpu" else ""))
+    return False
+
+
+def png_complete(path):
+    """True if a PNG was fully written (ends with the IEND chunk)."""
+    try:
+        with open(path, "rb") as fh:
+            fh.seek(-12, os.SEEK_END)
+            return fh.read(12)[4:8] == b"IEND"
+    except OSError:
+        return False
+
+
 def render(a):
     scene = bpy.context.scene
     if a.start is not None:
@@ -288,22 +387,87 @@ def render(a):
         scene.render.resolution_percentage = a.percent
     if a.samples and scene.render.engine == "CYCLES":
         scene.cycles.samples = a.samples
-    tmp = tempfile.mkdtemp(prefix="rbxcine_")
+    use_gpu(scene, a.device)
+    if a.frames_dir:
+        # frames go straight into the kept folder; a stopped render resumes
+        # where it left off (finished frames are skipped, half-written ones redone)
+        frames = os.path.abspath(a.frames_dir)
+        if a.fresh:
+            shutil.rmtree(frames, ignore_errors=True)
+        os.makedirs(frames, exist_ok=True)
+        for fn in os.listdir(frames):
+            if fn.startswith("f_") and fn.endswith(".png") and not png_complete(os.path.join(frames, fn)):
+                os.remove(os.path.join(frames, fn))
+        scene.render.use_overwrite = False
+        scene.render.use_placeholder = False
+    else:
+        frames = tempfile.mkdtemp(prefix="rbxcine_")
     scene.render.image_settings.file_format = "PNG"
-    scene.render.filepath = os.path.join(tmp, "f_")
-    log(f"rendering {scene.frame_start}-{scene.frame_end} "
-        f"({scene.frame_end - scene.frame_start + 1} frames) with {scene.render.engine}")
-    bpy.ops.render.render(animation=True)
+    scene.render.filepath = os.path.join(frames, "f_")
+    todo = [f for f in range(scene.frame_start, scene.frame_end + 1)
+            if not os.path.exists(os.path.join(frames, f"f_{f:04d}.png"))]
+    w = scene.render.resolution_x * scene.render.resolution_percentage // 100
+    h = scene.render.resolution_y * scene.render.resolution_percentage // 100
+    log(f"rendering {scene.frame_start}-{scene.frame_end}: {len(todo)} frames to go, "
+        f"{w}x{h}, {scene.render.engine}" + (f" {scene.cycles.samples} spp" if scene.render.engine == "CYCLES" else ""))
+    if todo:
+        bpy.ops.render.render(animation=True)
     fps = scene.render.fps / scene.render.fps_base
+    vf = post_filters(a, scene.frame_start, scene.frame_end, fps)
     cmd = ["ffmpeg", "-v", "error", "-y", "-framerate", f"{fps:g}",
-           "-start_number", str(scene.frame_start), "-i", os.path.join(tmp, "f_%04d.png")]
+           "-start_number", str(scene.frame_start), "-i", os.path.join(frames, "f_%04d.png")]
     if a.audio:
         cmd += ["-i", a.audio, "-c:a", "aac", "-b:a", "192k", "-shortest"]
-    cmd += ["-c:v", "libx264", "-preset", "veryfast" if not a.best else "slow", "-crf", str(a.crf),
+        if a.fade_out:
+            dur = (scene.frame_end - scene.frame_start + 1) / fps
+            cmd += ["-af", f"afade=t=out:st={dur - a.fade_out / fps:.3f}:d={a.fade_out / fps:.3f}"]
+    if vf:
+        cmd += ["-vf", vf]
+    cmd += ["-frames:v", str(scene.frame_end - scene.frame_start + 1),
+            "-c:v", "libx264", "-preset", "veryfast" if not a.best else "slow", "-crf", str(a.crf),
             "-pix_fmt", "yuv420p", "-movflags", "+faststart", os.path.abspath(a.out)]
     subprocess.run(cmd, check=True)
-    shutil.rmtree(tmp, ignore_errors=True)
     log(f"wrote {a.out}")
+    if a.gif:
+        make_gif(os.path.abspath(a.out), os.path.abspath(a.gif), a.gif_width, a.gif_fps)
+    if a.frames_dir:
+        log(f"frames kept in {frames}")
+    else:
+        shutil.rmtree(frames, ignore_errors=True)
+
+
+def post_filters(a, first, last=None, fps=30.0):
+    """ffmpeg filters: anime impact frames (frame 1 inverted, then high-contrast
+    black and white), a soft vignette and fades from/to black."""
+    parts = []
+    for item in (a.impact_frames or "").split(","):
+        if not item.strip():
+            continue
+        f, _, n = item.partition(":")
+        i0 = int(f) - first
+        n = int(n or 2)
+        rng = f"between(n,{i0},{i0 + n - 1})"
+        parts.append(f"hue=s=0:enable='{rng}'")
+        parts.append(f"eq=contrast=3.2:brightness=0.08:enable='{rng}'")
+        parts.append(f"negate=enable='eq(n,{i0})'")
+    if a.vignette > 0:
+        parts.append(f"vignette=angle={a.vignette:.3f}")
+    if getattr(a, "fade_in", 0):
+        parts.append(f"fade=t=in:st=0:d={a.fade_in / fps:.3f}")
+    if getattr(a, "fade_out", 0) and last is not None:
+        n = last - first + 1
+        parts.append(f"fade=t=out:st={(n - a.fade_out) / fps:.3f}:d={a.fade_out / fps:.3f}")
+    # H.264 + yuv420p needs even width and height (e.g. --percent 33 or 67 gives odd sizes)
+    parts.append("crop=trunc(iw/2)*2:trunc(ih/2)*2")
+    return ",".join(parts)
+
+
+def make_gif(video, out, width=640, fps=15):
+    """Two-pass palette GIF (README / Discord friendly)."""
+    vf = (f"fps={fps},scale={width}:-1:flags=lanczos,split[s0][s1];"
+          f"[s0]palettegen=max_colors=200:stats_mode=diff[p];[s1][p]paletteuse=dither=bayer:bayer_scale=3")
+    subprocess.run(["ffmpeg", "-v", "error", "-y", "-i", video, "-vf", vf, "-loop", "0", out], check=True)
+    log(f"wrote {out} ({os.path.getsize(out) / 1e6:.1f} MB)")
 
 
 def main():
@@ -324,6 +488,14 @@ def main():
     s.add_argument("--shake", type=float, default=0.0, help="handheld shake 0-1")
     s.add_argument("--sky", type=float, default=0.6)
     s.add_argument("--keep-materials", action="store_true")
+    s.add_argument("--look", choices=["day", "night", "keep"], default="day",
+                   help="day: 3-point + sky; night: moonlit rim, dark sky (VFX pop); keep: scene's own lights")
+    s.add_argument("--bloom", type=float, default=0.0, help="compositor bloom strength (0 = off, 0.5-1 typical)")
+    s.add_argument("--bloom-threshold", type=float, default=1.0)
+    s.add_argument("--focus", default=None, help="DOF focus object (e.g. an Empty parented to the head)")
+    s.add_argument("--exposure", type=float, default=0.0)
+    s.add_argument("--keep-camera", action="store_true",
+                   help="leave the scene camera's DOF/lens alone (already animated)")
 
     sh = sub.add_parser("shot")
     sh.add_argument("--type", choices=list(SHOTS), required=True)
@@ -344,6 +516,19 @@ def main():
     r.add_argument("--audio", default=None)
     r.add_argument("--crf", type=int, default=18)
     r.add_argument("--best", action="store_true", help="slow preset, best quality")
+    r.add_argument("--impact-frames", default=None,
+                   help="anime impact frames, e.g. 80,131:3 (frame[:count], default 2 frames)")
+    r.add_argument("--vignette", type=float, default=0.0, help="vignette angle, 0.3-0.6 subtle")
+    r.add_argument("--fade-in", type=int, default=0, help="fade from black over N frames")
+    r.add_argument("--fade-out", type=int, default=0, help="fade video and audio to black over the last N frames")
+    r.add_argument("--gif", default=None, help="also write a GIF here")
+    r.add_argument("--gif-width", type=int, default=640)
+    r.add_argument("--gif-fps", type=int, default=15)
+    r.add_argument("--frames-dir", default=None,
+                   help="render the PNG frames into this folder and keep them; re-running resumes")
+    r.add_argument("--fresh", action="store_true", help="with --frames-dir: delete old frames first")
+    r.add_argument("--device", choices=["auto", "gpu", "cpu"], default="auto",
+                   help="Cycles device: auto uses a GPU when one is found")
 
     a = p.parse_args(argv)
     if a.blend:

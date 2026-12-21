@@ -1,0 +1,11 @@
+{
+  "file": "beam.png",
+  "texture": "beam",
+  "layout": "None",
+  "grid": 1,
+  "frames": 1,
+  "size": [
+    512,
+    128
+  ]
+}

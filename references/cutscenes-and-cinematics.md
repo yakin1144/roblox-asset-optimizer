@@ -68,7 +68,35 @@ blender -b ep1.blend -P rbx_cinematic.py -- render --out ep1.mp4 --audio voice_a
 ```
 
 Presets: `youtube` 1920x1080, `4k`, `shorts` 1080x1920, `square`.
-Engine: EEVEE (fast, GPU) by default, `--engine cycles` for final hero shots.
+Engine: EEVEE (fast, GPU) by default, `--engine cycles` for final hero shots
+(and on machines without a GPU, where EEVEE can't start).
+
+**VFX shots (power-ups, fights, trailers):**
+```bash
+blender -b ep.blend -P rbx_cinematic.py -- setup --look night --bloom 0.8 --engine cycles
+blender -b ep.blend -P rbx_fx3d.py -- --spec fx.json            # bake the effects (see vfx.md 9)
+blender -b ep.blend -P rbx_cinematic.py -- render --out fight.mp4 --audio sfx.wav \
+    --impact-frames 80,143 --vignette 0.35 --gif fight.gif --frames-dir frames
+```
+- `--look night`: dark sky, dim cool key, strong blue rim, so glow carries
+  the shot. `--look keep` leaves your own lights alone; `--keep-camera`
+  leaves an animated camera's lens and focus alone.
+- `--bloom`: compositor glare on the CPU (works headless).
+- `--impact-frames 80,143:3`: anime impact frames (first frame inverted,
+  then high-contrast black and white) on the biggest hits.
+- `--gif` for READMEs and Discord; `--frames-dir` keeps the PNGs for thumbnails.
+- Motion blur and camera cuts: `setup` makes motion blur sample from the
+  frame forward (`START`), so a cut never smears. If one camera does several
+  shots, make the last key of each shot constant. Blender's default is
+  `CENTER` (half the shutter before the frame): a scene script that sets its
+  own motion blur and keeps `CENTER` gets a ghost of the old shot on the
+  first frame of every new shot. Fix: cut half a frame early, i.e. copy the
+  new shot's first key to half a frame before the cut and make the old
+  shot's last key constant (`hold_cuts` in `benchmarks/dragon/build_scene.py`).
+  Check the first frame of each shot in the contact sheet.
+- Turn motion blur off on fast swords (the trail effect draws the swipe).
+- Full worked example: `examples/aura-showcase/` (rig, moves, arena, 6 shots,
+  40 effects, synced SFX).
 
 **Getting real characters into Blender:** in Studio, select your avatar or
 model, right-click, **Export Selection** to .fbx, then import into Blender.
