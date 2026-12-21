@@ -294,8 +294,8 @@ def build(beats, sockets):
          "Transparency": [[0, 0], [1, 1]], "Color": "#ffffff", "Brightness": 3.5, "ZOffset": -2, "seed": 63})
     add({"type": "ring", "name": "EvolveShock", "attach": sock("Root", height=0.15), "frame": BU, "duration": 0.7,
          "radius": [2, 70], "thickness": [2.5, 0.6], "Color": [[0, "#ffffff"], [1, pal["cyan"]]], "Brightness": 7, "axis": "up"})
-    add({"type": "ring", "name": "EvolveShock2", "attach": sock("Root", height=0.12), "frame": BU + 6,
-         "duration": 0.8, "radius": [2, 45], "thickness": [2.5, 0.4], "Color": VIOLET, "Brightness": 2.5, "axis": "up"})
+    add({"type": "ring", "name": "EvolveShock2", "attach": sock("Root", height=0.12), "frame": BU + 10,
+         "duration": 0.8, "radius": [2, 45], "thickness": [2.5, 0.4], "Color": VIOLET, "Brightness": 1.6, "axis": "up"})
     add({"type": "ring", "name": "EvolveAirRing", "attach": chest, "frame": BU, "duration": 0.5, "radius": [2, 26],
          "thickness": [1.5, 0.2], "Color": "#c8f7ff", "Brightness": 5, "axis": "up", "tilt": [10, -6]})
     # the pillar starts two frames after the flash and stays narrower than the body
@@ -319,7 +319,7 @@ def build(beats, sockets):
     # ------------------------------------------------------ Ascended (T3)
     add({"type": "decal", "name": "RuneT3", "Texture": G + "rune.png", "attach": root_g, "frames": [BU, END],
          "size_keys": [[BU, 10], [BU + 6, 32], [BU + 14, 27], [END, 27]], "alpha_keys": [[BU, 0], [BU + 2, 1], [END, 1]],
-         "brightness_keys": [[BU, 9], [BU + 14, 2.4], [END, 2.0]], "RotSpeed": -8, "Color": "#a8c8ff",
+         "brightness_keys": [[BU, 9], [BU + 14, 1.4], [END, 1.2]], "RotSpeed": -8, "Color": "#a8c8ff",
          "Brightness": 1.0, "pulse": [0.12, 0.6]})
     add({"type": "decal", "name": "RuneT3Inner", "Texture": G + "rune.png", "attach": sock("Root", height=0.07),
          "frames": [BU + 4, END], "size_keys": [[BU + 4, 4], [BU + 12, 14], [END, 14]],

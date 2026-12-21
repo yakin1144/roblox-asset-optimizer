@@ -35,4 +35,8 @@ Run on the same dragon and logged before any change:
 `STOP=bake make.sh` was run from scratch into an empty folder and compared
 with the files the benchmark was built from: `sockets.json`, `fx_ice.json`,
 the clip timeline, the cue sheet, the QC report and the soundtrack were
-byte-identical.
+byte-identical. The cue mixer later gained a true-peak ceiling, which changed
+the soundtrack by about -75 dBFS RMS (found by the round 3 reviewer); the ice
+soundtrack was re-mixed at that version for round 4, and `make_sfx.py` run
+again into an empty folder gives a byte-identical `soundtrack.wav`
+(checked 2026-12-21).

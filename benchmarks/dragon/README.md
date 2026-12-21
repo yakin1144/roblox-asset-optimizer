@@ -78,7 +78,10 @@ Render-only (no game equivalent in `examples/dragon-breath/`): rune circle
 decals, orbiting shards, frost lightning arcs and their crackles, crystal
 eruption and crystal ring, shockwave rings, the light pillar, ground cracks,
 ice debris, beam mist and shard spray, frost-gather streams, wing trails, the
-Awakened aura bed sound. A game version of these would need its own work
+Awakened aura bed sound, and `camera_fade` (the render fades smoke and
+frost-wave particles that come close to the camera; a Roblox ParticleEmitter
+has no such property, so in game the frost-wave rings can sweep past a close
+camera at full opacity). A game version of these would need its own work
 (decals or Beams for runes and rings, MeshParts for crystals and debris, a
 Beam chain for lightning).
 
@@ -89,5 +92,42 @@ dragon-to-target line, so the dragon never flips screen direction at a cut.
 
 ## Results
 
-See the results table and the reviews; numbers are filled in from the last
-build (`out/sync.json`, `sfx/qc.json`).
+Round 4 build (render at 40 %, 768x432, 10 samples, Cycles on CPU):
+
+| Check | Result |
+|---|---|
+| Frames | 499 (16.63 s at 30 fps), H.264 + AAC |
+| Sounds | 19 of 19 pass `rbx_sfx.py check` |
+| Soundtrack | -15.6 LUFS, peak -1.0 dBFS, true peak -1.0 dBTP, no clipping, no DC drift |
+| Sync in the final MP4 | 6 of 6 cues (awaken 100, release 213, impact 216, beam stop 266, shatter 300, evolve 394) at 0.0 ms |
+| Clean checks | pass at 318, 480 and 499 (only the listed aura effects still show) |
+| Scorch cracks | hold their fullest cell until they fade |
+| Render time | 8.2 s per frame |
+
+How the frames were made: the round 3 render was stopped by the build
+environment after frame 273, and frames 274-499 were rendered by running the
+same render command again on the same bake (`rbx_cinematic.py render
+--frames-dir` keeps frames already on disk; the round 3 reviewer measured the
+273/274 seam as no larger than its neighbours). For round 4 only effects that
+start at the burst (394) changed, so `make.sh` re-baked and re-mixed
+everything and re-rendered frames 394-499; frames 1-393 are the round 3
+frames.
+
+Round 4 changes, measured:
+
+| Change | Before (round 3) | After (round 4) |
+|---|---|---|
+| Ascended rune `RuneT3` brightness after the burst | 2.4, then 2.0 | 1.4, then 1.2 |
+| Mean linear luminance, frames 460-499 (beam hold 250-266 is 0.060) | 0.110 | 0.103 |
+| Second shock ring `EvolveShock2` | burst + 6 frames, Brightness 2.5 | burst + 10 frames, Brightness 1.6 |
+| Contact sheet | 16 PNG panels, frame numbers only | 20 panels from the final MP4, one per phase, built by `make.sh` (`panels.json`, `scripts/rbx_contact.py`) |
+| Soundtrack rebuilt at the current `rbx_sfx.py` | differed by -75 dBFS RMS | byte-identical |
+
+The Ascended hold is still brighter overall than the beam hold (0.103
+against 0.060): dimming the rune alone moved it 6 %. The rest comes from the
+aura flames and the wide framing; see the round 4 review.
+
+The mix is still mono (open since round 1).
+
+Reviews: round 1 67, round 2 74 (two critical defects), round 3 83 (none),
+round 4 in `reviews/round-4.md`.

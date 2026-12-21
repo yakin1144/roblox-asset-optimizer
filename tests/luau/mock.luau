@@ -190,6 +190,7 @@ local TYPES = {
 		Enabled = "boolean",
 		LockedToPart = "boolean",
 		Texture = "string",
+		ShapePartial = "number",
 	},
 	Beam = {
 		Color = "ColorSequence",
@@ -212,7 +213,8 @@ local TYPES = {
 	},
 	Light = { Brightness = "number", Color = "Color3", Enabled = "boolean", Shadows = "boolean" },
 	PointLight = { Range = "number" },
-	Attachment = { CFrame = "CFrame", WorldCFrame = "CFrame" },
+	Attachment = { CFrame = "CFrame", WorldCFrame = "CFrame", Position = "Vector3", WorldPosition = "Vector3" },
+	Instance = { Name = "string" },
 	BasePart = {
 		Size = "Vector3",
 		CFrame = "CFrame",

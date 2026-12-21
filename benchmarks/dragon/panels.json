@@ -1,0 +1,5 @@
+[[20, "Hatchling idle"], [70, "frost gather"], [100, "awaken burst"], [130, "Awakened aura"],
+ [190, "breath charge"], [213, "release"], [218, "beam impact"], [245, "beam hold"],
+ [268, "beam retracts"], [285, "recover"], [301, "shatter"], [320, "cleanup: empty target"],
+ [332, "evolve prepare"], [355, "evolve gather"], [375, "evolve expand"], [391, "evolve pose"],
+ [394, "burst (impact frame)"], [405, "new state: Ascended"], [450, "Ascended hold"], [485, "fade out"]]

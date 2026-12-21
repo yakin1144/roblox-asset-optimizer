@@ -61,4 +61,8 @@ $PY "$HERE/make_sfx.py" --out "$W/sfx"
 
 # 7. the sounds must still land on their frames after AAC encoding
 $PY "$S/rbx_sfx.py" sync "$W/sfx/cues.json" "$W/out/ice_dragon.mp4" --report "$W/out/sync.json"
+
+# 8. contact sheet from the final MP4, one labelled panel per phase
+$PY "$S/rbx_contact.py" "$W/out/ice_dragon.mp4" --panels "$HERE/panels.json" \
+    --title "Ice dragon: phases (frames from the final MP4)" --out "$W/out/ice_dragon_phases.jpg"
 echo "done: $W/out/ice_dragon.mp4"
