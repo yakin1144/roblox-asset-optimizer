@@ -102,7 +102,7 @@ Round 4 build (render at 40 %, 768x432, 10 samples, Cycles on CPU):
 | Sync in the final MP4 | 6 of 6 cues (awaken 100, release 213, impact 216, beam stop 266, shatter 300, evolve 394) at 0.0 ms |
 | Clean checks | pass at 318, 480 and 499 (only the listed aura effects still show) |
 | Scorch cracks | hold their fullest cell until they fade |
-| Render time | 8.2 s per frame |
+| Render time | about 8.3 s per frame overall; the round 4 frames (394-499) took 8.9 s each |
 
 How the frames were made: the round 3 render was stopped by the build
 environment after frame 273, and frames 274-499 were rendered by running the
@@ -124,10 +124,15 @@ Round 4 changes, measured:
 | Soundtrack rebuilt at the current `rbx_sfx.py` | differed by -75 dBFS RMS | byte-identical |
 
 The Ascended hold is still brighter overall than the beam hold (0.103
-against 0.060): dimming the rune alone moved it 6 %. The rest comes from the
-aura flames and the wide framing; see the round 4 review.
+against 0.060): dimming the rune alone moved it 6 %. The round 4 reviewer
+traced the rest to a mid-tone wash from the violet and teal `AuraFlamesT3`
+behind the body and the rune in the bottom third.
 
 The mix is still mono (open since round 1).
 
 Reviews: round 1 67, round 2 74 (two critical defects), round 3 83 (none),
-round 4 in `reviews/round-4.md`.
+round 4 85 (none): the gate (85, no critical defects) is met with no
+margin. Still open after round 4: the mono mix, a test of the server
+script's wiring, the Studio smoke test, the Ascended mid-tone level, the
+floor flicker at 394-399 (at the limit, not over it), and the polish items
+in `reviews/round-4.md`.

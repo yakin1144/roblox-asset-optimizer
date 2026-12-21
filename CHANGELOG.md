@@ -1,5 +1,38 @@
 # Changelog
 
+## 2026-12-21: ice dragon rounds 3-4, phase contact sheets
+
+### Added
+- `scripts/rbx_contact.py`: contact sheet taken from the final MP4 (so fades
+  and impact frames show as the viewer sees them), one labelled panel per
+  phase from a `panels.json`. The ice benchmark's `make.sh` builds it as
+  step 8. Why: the round 3 review found two evolution phases missing from a
+  hand-made sheet.
+
+### Changed
+- Ice benchmark: Ascended rune dimmed (2.4/2.0 to 1.4/1.2), second evolution
+  shock ring moved to burst + 10 frames at Brightness 1.6. Measured effect:
+  Ascended mean luminance 0.110 to 0.103 (the beam hold is 0.060), so only
+  part of the round 3 value-plan finding is fixed.
+- `tests/luau/mock.luau`: types for ParticleEmitter `ShapePartial`,
+  Attachment `Position`/`WorldPosition` and Instance `Name`.
+- Docs: `camera_fade` listed as render-only; the reproducibility note now
+  says the soundtrack was re-mixed after the true-peak ceiling and rebuilds
+  byte for byte again.
+
+### Reviews
+- Ice dragon round 3: 83, no critical defects. Round 4: 85, no critical
+  defects, so the gate is met with no margin. Lava fireball stops at 80 after
+  its four rounds.
+
+### Not done (recommended by reviewers, left open)
+- Stereo mix, a mock test of the breath server script's wiring, the Studio
+  smoke tests: need work outside a render tweak (panning in `cue_mix`, a
+  fake Players service, Roblox Studio).
+- Ascended mid-tone level, floor flicker margin at 394-399, awaken sparkle
+  sprites, frost gather, an arc across the body, nostril puffs: each needs
+  another render round, and the four-round limit is used.
+
 ## 2026-12-20: creatures, auras, abilities and the production loop
 
 Built and tested on two real game creatures (a 67-bone ice dragon and a lava
