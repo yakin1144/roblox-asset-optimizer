@@ -179,6 +179,12 @@ Details: `benchmarks/dragon/` and `benchmarks/lava-fireball/`.
   was lost in the last shot (lighter); the last shot pushes in. The test
   mock now knows the Audio classes (AudioPlayer, AudioEmitter, Wire) from the
   Roblox API reference.
+- Lava fireball, from its third review (76/100): the launch flash was 4.6
+  times brighter than the impact and the mouth had left the close-up (the
+  close-up now tilts down with the lunge and cuts to the wide on 75; smaller
+  muzzle flash; bigger impact flash in the game config too); rocks appear 9
+  frames after the impact, with less glow; the mix limiter now holds a true
+  peak ceiling (`cue` normalises by true peak, as single sounds already did).
 
 ## 2026-12-20: VFX, SFX, movement and animation retargeting
 

@@ -79,8 +79,8 @@ return {
 				Color = "#3a302c", LightEmission = 0, LightInfluence = 0.7,
 			},
 			Flash = {
-				Texture = TEX.star, Rate = 0, Lifetime = 0.2, Speed = 0, Size = { { 0, 9 }, { 1, 3 } },
-				Transparency = { { 0, 0 }, { 1, 1 } }, Color = "#ffd36b", Brightness = 5, LightEmission = 1,
+				Texture = TEX.star, Rate = 0, Lifetime = 0.2, Speed = 0, Size = { { 0, 12 }, { 1, 4 } },
+				Transparency = { { 0, 0 }, { 1, 1 } }, Color = "#ffd36b", Brightness = 6, LightEmission = 1,
 				LightInfluence = 0, ZOffset = 4,
 			},
 			Core = { -- impact: the hot centre (the Blast flipbook is matte, so it needs a glowing core)

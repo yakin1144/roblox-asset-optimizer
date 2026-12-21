@@ -342,9 +342,9 @@ def shots():
         # f0, f1, cam from, cam to, look from, look to, lens
         (1, C - 1, (5.6, -7.6, 1.5), (5.0, -6.9, 1.7), (0, -0.8, 2.0), (0, -0.9, 2.3), 28),
         # the close-up holds through the launch flash, then cuts to the wide
-        (C, R + 2, (-2.8, -5.2, 2.9), (-2.5, -4.8, 3.0), (0, -1.5, 2.8), (0, -1.5, 2.9), 40),
+        (C, R + 1, (-2.8, -5.2, 2.9), (-2.6, -5.0, 2.6), (0, -1.5, 2.8), (0, -1.6, 2.1), 40),  # tilts down with the lunge
         # launch, flight and the whole blast billow (no cut away mid-billow)
-        (R + 3, R + 27, (-13.0, -5.1, 2.5), (-12.3, -5.55, 2.6), (0, -5.3, 1.8), (0, -5.55, 1.8), 24),
+        (R + 2, R + 27, (-13.0, -5.1, 2.5), (-12.3, -5.55, 2.6), (0, -5.3, 1.8), (0, -5.55, 1.8), 24),
         # recovery, dissipation and cleanup: behind the dragon's left shoulder, far
         # enough back that the whole dragon stays in frame, the target beyond it
         (R + 28, END, (-13.5, 5.8, 4.4), (-12.2, 4.5, 4.0), (0, -5.0, 1.5), (0, -5.2, 1.5), 24),

@@ -1007,11 +1007,11 @@ def cue_mix(sheet, out_path):
         if m > 0:
             bus[st:st + m] += x[:m] * g
     # gentle bus limiter: soft knee above -3 dBFS, then peak-normalise to the ceiling
-    ceiling = 10 ** (sheet.get("ceiling_db", -1.0) / 20)
     pk = np.max(np.abs(bus)) + 1e-9
     bus = bus / pk
     bus = np.where(np.abs(bus) > 0.7, np.sign(bus) * (0.7 + 0.3 * np.tanh((np.abs(bus) - 0.7) / 0.3)), bus)
-    bus = bus / (np.max(np.abs(bus)) + 1e-9) * ceiling
+    # the ceiling is a true-peak ceiling (inter-sample peaks clip in players and codecs)
+    bus = _normalise(bus, sheet.get("ceiling_db", -1.0))
     write_wav(out_path, bus)
     return bus
 

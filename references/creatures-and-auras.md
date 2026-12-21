@@ -75,11 +75,11 @@ the mouth on 74, where the ball leaves, does not move.
 |---|---|---|---|---|---|
 | Anticipation | 31-41 | 0-0.33 | head rears back (charge clip at 0.5x) | body glow starts rising, inward suction from about 40, ground cracks grow under the head from 37 (the close-up does not show the ground; they are seen from the launch on) | charge riser starts |
 | Charge | 41-73 | 0.33-1.4 | hold, jaw opens | orb grows in the mouth, mouth flames, glow to 2.6, mouth light ramps | riser builds, cut at launch |
-| Release | 73-74 | 1.4-1.43 | release clip; recoil 74-88 (peak 76); the close-up holds through the flash, the cut to the wide is on 76 | glow peak 4.0; on 74: muzzle flash and glow (the brightest frame since the charge), 14 fire sprites, ring (second ring on 77), smoke puff on 75 | launch (sync, 74) |
+| Release | 73-74 | 1.4-1.43 | release clip; recoil 74-88 (peak 76); the close-up tilts down with the lunge and holds the launch frame, the cut to the wide is on 75 | glow peak 4.0; on 74: muzzle flash and glow (the brightest frame since the charge), 14 fire sprites, ring (second ring on 77), smoke puff on 75 | launch (sync, 74) |
 | Projectile | 74-83 | 1.43-1.73 | release clip | core orb, flames, smoke, sparks, 0.08 s streak, moving light | launch tail |
-| Impact | 83 | 1.73 | | flash and hot core (the brightest frames), explosion flipbook lobes on 83, 84 and 85, 12 fire sprites, 50 sparks, smoke, ground and air rings, 12 red-hot rocks from 85, light spike, scorch decals | explosion (sync, 83), rocks landing from 93 |
+| Impact | 83 | 1.73 | | flash and hot core (meant to be the brightest frames; the lava README gives the measured counts), explosion flipbook lobes on 83, 84 and 85, 12 fire sprites, 50 sparks, smoke, ground and air rings, 12 red-hot rocks from 92, light spike, scorch decals | explosion (sync, 83), rocks landing from 93 |
 | Dissipation | 83-143 | 1.73-3.73 | | smoke column (seen in the impact shot until 100), lingering fire 85-138, embers until 143, light fades out by 153 | burning loop 85-143 |
-| Recovery | 98-106 | 2.23-2.5 | idle blends back in | smoke from the mouth until 123 (faint in the last, wide shot), glow settles to 1.6 | smoky exhale |
+| Recovery | 98-106 | 2.23-2.5 | idle blends back in | glow settles to 1.6 (the mouth smoke, 83-123, is too faint to see in the last, wide shot) | smoky exhale |
 | Cleanup | 128-158 | 3.23-4.23 | idle | the rocks cool and sink from 128 (gone by 140), cracks fade out over 98-128, light by 153, scorch fades over the last 12 frames; at 158 only the last smoke and embers are still fading (clean checks at 152 and 158) | bed only |
 
 Rules for projectiles:

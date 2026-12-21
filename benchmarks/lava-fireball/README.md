@@ -55,21 +55,21 @@ ProjectileLogic test checks too.
 
 ## Results (render at 40 %, 768x432, 10 samples)
 
-Measured on the round 3 render (after the second independent review), made
+Measured on the round 4 render (after the third independent review), made
 from an empty folder with `make.sh`.
 
 | Check | Result |
 |---|---|
 | Video | 158 frames, 5.27 s, H.264 + AAC (mono, 44.1 kHz) |
 | Sounds (`rbx_sfx.py check`) | 6 of 6 ok, no DC drift; the fire loop seam 0.04x, RMS ratio 1.85 (limit 2.0) |
-| Soundtrack | -15.6 LUFS, peak -1.0 dBFS, true peak -0.7 dBTP; the exhale lifts the mix about 2 dB on frames 98-102 |
+| Soundtrack | -15.9 LUFS, peak -1.3 dBFS, true peak -1.0 dBTP (the mix is now limited by true peak); the exhale lifts the mix about 2 dB on frames 98-102 |
 | Sync in the final MP4 | launch (74) and impact (83): 0.0 ms |
 | Fireball speed solved from the beats | 29.033 studs/s, frames 74 to 83 |
 | Clean-up checks (`clean_checks.json`) | pass at frames 152 and 158: only the arena ambience and the fading aftermath are left |
-| Debris | 12 rocks, red-hot from frame 85, cool and sink from frame 128 |
-| Brightest frames (pixels above luma 220) | charge peak 72: 42; launch 74: 8,540 and 75: 9,441 (seen in the close-up); impact 83: 2,032 and 84: 1,904. Round 1: 4,619, 65 and 542; round 2: 1,266, 844 and 2,063 |
+| Debris | 12 rocks, from frame 92 (after the hot core), cool and sink from frame 128 |
+| Brightest frames (pixels above luma 220) | charge peak 72: 40; launch 74: 4,553 (one frame, in the close-up); impact 83: 3,381, 84: 2,686, 85: 1,963. The launch frame is still slightly hotter than the impact's first frame; the impact stays hot for longer. Round 1: 4,619, 65 and 542; round 2: 1,266, 844 and 2,063; round 3: 42, 8,540 and 2,032 |
 | Game config vs render (`tests/shared/check_shared.py`) | 0 drifted; 1 known difference for the fireball (impact sparks direction; the check prints it with its reason on every run) |
-| Render time | 8.8 s per frame on 4 CPU cores (Cycles) with the ice benchmark rendering alongside; 4.5 and 5.1 s in earlier look passes when it rendered alone |
+| Render time | 9.1 s per frame on 4 CPU cores (Cycles) with the ice benchmark rendering alongside; 4.5 and 5.1 s in earlier look passes when it rendered alone |
 
 In round 1 the first bake failed its own clean-up check ("frame 152:
 ImpactLight (1 objects, 0 quads)"): the impact light fades until frame 153,
@@ -105,6 +105,7 @@ drift check.
 | 9 | (round 3) rocks never left; extra sparks streamed after the burst; ball flames, smoke and embers came from different sizes than the game spawns; the charge clip ran at full speed and the release clip never stopped | rocks cool and sink (`end_frame`, `glow_keys`); sparks burst only; ball flames from a 1.2-stud sphere and smoke and embers from a 3-stud spot, the same sizes as `FireballConfig`; the drift check compares them; clip speeds from `animSpeeds`, release stops after the recovery |
 | 10 | (independent review, round 1) ground cracks never seen and the scorch gone after 6 frames; the charge orb brighter than the launch and the impact; a frozen pose after the launch; two or three discs and dark rocks "eyes" in the blast; smoke lost against the sky; a cut to the far shot mid-billow; a frost exhale buried in the mix | decals hold the sheet's fullest cell (`rbx_fx3d.py`); smaller, dimmer orb, bigger muzzle and impact flashes and a glowing core; additive recoil (`--kicks`); blast lobes one frame apart; rocks red-hot from frame 85; lighter smoke; the impact shot runs to frame 100; `smoke_exhale` and `rock_clatter` sounds |
 | 11 | (independent review, round 2) the launch small in the wide and dimmer than the charge; the recoil too small to see; blast lobes lined up as crescents; flat red rocks inside the core; mouth smoke lost in the last shot; "35 effects" and "5 sounds" in this README | the close-up holds through the flash (cut on 76), with the flash sized for it; recoil about twice the angle; lobes rotated up to 35 degrees each way; rocks with less glow (crust shading shows), appearing 5 frames after the impact; lighter mouth smoke; the last shot pushes in; counts corrected |
+| 12 | (independent review, round 3) the launch 4.6 times brighter than the impact and the mouth out of the close-up; a rock in the middle of the core; the mix's true peak at -0.67 dBTP | the close-up tilts down with the lunge and cuts on 75; smaller muzzle flash, bigger impact flash; rocks from frame 92; the mix limiter works on true peak |
 
 Each pass was checked on stills of the frames in question before the full
 render.
@@ -112,3 +113,28 @@ render.
 ## Independent reviews
 
 Saved verbatim in `reviews/`.
+
+| Round | Score | Critical defects | Main findings |
+|---|---|---|---|
+| 1 | 63 | 1 (scorch decals never show) | decals hold an empty cell; launch brighter than impact |
+| 2 | 76 | 0 | impact flash small; blast lobes all on one frame |
+| 3 | 76 | 0 | launch staging put the mouth out of frame; launch frame 9,441 bright px |
+| 4 | 80 | 0 | launch still brighter than impact; crescent edges; rocks pop on |
+
+All four allowed rounds are used. The gate (85 with no critical defects) is not
+met, so the benchmark stops at 80 and is recorded as partially validated.
+
+### Still open after round 4 (not fixed, with reasons)
+
+- **Launch (4,553 bright px) still brighter than impact (3,381).** The muzzle
+  flash is already down from round 1; making it smaller again made the launch
+  read as nothing in round 2. Next try: hold the impact flash two frames, not
+  shrink the launch.
+- **Crescent edges on the blast flipbook.** Comes from the sheet itself; needs
+  a new explosion sheet with a softer mask, which is a new asset, not a tweak.
+- **Rocks pop on at 92 and look flat.** Needs a short scale-in and a normal map
+  on the rock mesh. Left for the next round.
+- **Clean check counts quads, not visible coverage.** Known weakness of the
+  check; a coverage version needs a per-frame alpha render.
+- **Game: launch origin is server-side, fade timer is untracked, Studio not
+  run.** Listed in the game example's Known limits. Needs a Studio pass.

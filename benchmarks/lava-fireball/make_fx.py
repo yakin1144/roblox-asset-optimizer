@@ -105,10 +105,10 @@ def build(b, sockets):
     # --------------------------------------------------------------- release
     # seen in the close-up (the cut to the wide is after the flash), so sized for a camera ~3 studs away
     add({"type": "emitter", "name": "MuzzleFlash", "Texture": K + "star_05.png", "attach": mouth, "emit": [[L, 1]],
-         "LockedToPart": True, "Lifetime": 0.15, "Speed": 0, "Size": [[0, 3.0], [1, 1.0]],
-         "Transparency": [[0, 0], [1, 1]], "Color": pal["yellow"], "Brightness": 5, "ZOffset": 3, "seed": 20})
+         "LockedToPart": True, "Lifetime": 0.15, "Speed": 0, "Size": [[0, 2.0], [1, 0.8]],
+         "Transparency": [[0, 0], [1, 1]], "Color": pal["yellow"], "Brightness": 3, "ZOffset": 3, "seed": 20})
     add({"type": "emitter", "name": "MuzzleGlow", "Texture": K + "circle_05.png", "attach": mouth, "emit": [[L, 1]],
-         "LockedToPart": True, "Lifetime": 0.12, "Speed": 0, "Size": [[0, 1.6], [1, 2.0]],
+         "LockedToPart": True, "Lifetime": 0.12, "Speed": 0, "Size": [[0, 1.0], [1, 1.3]],
          "Transparency": [[0, 0.1], [1, 1]], "Color": pal["yellow"], "Brightness": 2.5, "ZOffset": 2,
          "seed": 23})
     add({"type": "emitter", "name": "MuzzleBurst", "Texture": K + "fire_01.png", "attach": mouth, "emit": [[L, 14]],
@@ -154,8 +154,8 @@ def build(b, sockets):
 
     # ---------------------------------------------------------------- impact
     add({"type": "emitter", "name": "ImpactFlash", "Texture": K + "star_05.png", "attach": {"point": hit},
-         "emit": [[I, 1]], "Lifetime": 0.2, "Speed": 0, "Size": [[0, 9], [1, 3]], "Transparency": [[0, 0], [1, 1]],
-         "Color": pal["yellow"], "Brightness": 5, "ZOffset": 4, "seed": 40})
+         "emit": [[I, 1]], "Lifetime": 0.2, "Speed": 0, "Size": [[0, 12], [1, 4]], "Transparency": [[0, 0], [1, 1]],
+         "Color": pal["yellow"], "Brightness": 6, "ZOffset": 4, "seed": 40})
     # the hot centre of the blast: the flipbook is matte (LightEmission 0), so it needs a glowing core
     add({"type": "emitter", "name": "ImpactCore", "Texture": K + "circle_05.png", "attach": {"point": hit},
          "emit": [[I, 1]], "Lifetime": 0.3, "Speed": 0, "Size": [[0, 3], [1, 4.5]],
@@ -191,8 +191,8 @@ def build(b, sockets):
          "duration": 0.22, "radius": [0.3, 1.8], "thickness": [0.3, 0.04], "Color": pal["orange"], "Brightness": 1.0,
          "axis": [0, 0, 1]})
     add({"type": "debris", "name": "ImpactRocks", "attach": {"point": [P[0], 1.6, face_z]}, "spawn_box": [2, 2, 1],
-         "count": 12, "size": [0.25, 0.6], "blast_frame": I, "appear_frame": I + 5, "blast_speed": [8, 18],
-         "blast_up": [0.4, 0.9], "gravity": 80, "color": "#2a2220", "glow": "#ff3a0a", "glow_strength": 0.6,
+         "count": 12, "size": [0.25, 0.6], "blast_frame": I, "appear_frame": I + 9, "blast_speed": [8, 18],
+         "blast_up": [0.4, 0.9], "gravity": 80, "color": "#2a2220", "glow": "#ff3a0a", "glow_strength": 0.35,
          "glow_keys": [[I, 1.0], [I + 20, 0.5], [I + 45, 0.15]],   # the rocks cool, then sink away
          "end_frame": I + 45, "end": "sink", "end_time": 0.5, "end_spread": 0.2, "seed": 45})
     add({"type": "light", "name": "ImpactLight", "attach": {"point": [hit[0], 2.8, face_z + 1.8]}, "Color": pal["orange"],
